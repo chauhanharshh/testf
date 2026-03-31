@@ -1,50 +1,50 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import axios from 'axios';
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-    // The target backend base URL
-    const TARGET_BASE_URL = 'http://187.127.141.56';
-    
-    // Get the path from the query (Vercel routes /api/proxy/[...path] to this)
-    // Or if we use direct calling, we might need to extract it from req.url
+// Vercel Serverless Proxy — routes /api/* from HTTPS frontend to HTTP backend
+// This prevents Mixed Content browser security errors
+const TARGET_BASE_URL = 'http://187.127.141.56';
+
+export default async function handler(req: any, res: any) {
     const fullUrl = req.url || '';
     const apiPath = fullUrl.replace(/^\/api/, '');
-    
     const targetUrl = `${TARGET_BASE_URL}/api${apiPath}`;
 
-    // Debugging (visible in Vercel logs)
-    console.log(`Proxying ${req.method} ${fullUrl} -> ${targetUrl}`);
+    console.log(`[Proxy] ${req.method} ${fullUrl} -> ${targetUrl}`);
 
     try {
-        // Prepare headers - remove host to allow axios to set it correctly for the target
-        const headers = { ...req.headers };
-        delete headers.host;
-        delete headers.connection;
-        delete headers['content-length'];
+        // Clean headers — remove hop-by-hop headers that break proxying
+        const headers: Record<string, string> = {};
+        for (const [key, value] of Object.entries(req.headers || {})) {
+            if (!['host', 'connection', 'content-length', 'transfer-encoding'].includes(key.toLowerCase())) {
+                headers[key] = Array.isArray(value) ? value.join(', ') : (value as string);
+            }
+        }
 
         const response = await axios({
-            method: req.method,
+            method: req.method || 'GET',
             url: targetUrl,
             data: req.body,
-            headers: headers,
+            headers,
             params: req.query,
-            validateStatus: () => true, // Forward all status codes (404, 500, etc.)
-            responseType: 'arraybuffer', // Handle potential binary data (images, reports)
+            validateStatus: () => true, // forward all HTTP status codes
+            responseType: 'arraybuffer', // handles JSON, images, PDFs etc.
         });
 
-        // Forward headers from target response
-        Object.entries(response.headers).forEach(([key, value]) => {
-            if (value) res.setHeader(key, value);
-        });
+        // Forward response headers
+        for (const [key, value] of Object.entries(response.headers)) {
+            if (value !== undefined && !['transfer-encoding', 'connection'].includes(key.toLowerCase())) {
+                res.setHeader(key, value as string);
+            }
+        }
 
         res.status(response.status).send(response.data);
     } catch (error: any) {
-        console.error('Proxy Error:', error.message);
-        res.status(500).json({
+        console.error('[Proxy] Error:', error.message);
+        res.status(502).json({
             status: 'error',
-            message: 'Vercel Proxy Error',
+            message: 'Proxy failed to reach backend',
             details: error.message,
-            target: targetUrl
+            target: targetUrl,
         });
     }
 }

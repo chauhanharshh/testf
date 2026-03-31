@@ -646,6 +646,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     if (!silent) setIsLoading(true);
     if (!silent) setError(null);
     try {
+      const isRestaurantRole = user.role === 'restaurant_staff' || user.role === 'restaurant_admin';
+
       // Fixed: Restaurant Staff now gets all admin hotels (same as Boss Mode)
       const adminIdParam = (user.role === 'restaurant_staff' || user.role === 'restaurant_admin') && user.hotel?.adminId
         ? `?adminId=${user.hotel.adminId}`
@@ -678,8 +680,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
 
       const effectiveHotelId = currentHotelId || (user.role === "admin" ? null : user.hotelId);
       const consolidatedQp = effectiveHotelId ? `?hotelId=${effectiveHotelId}` : "";
-      const isConsolidatedFetch = (user.role === "admin" && !currentHotelId) ||
-        ((user.role === "restaurant_staff" || user.role === "restaurant_admin") && fetchedHotels.length > 1);
+      const isConsolidatedFetch = !currentHotelId && (user.role === "admin" ||
+        ((user.role === "restaurant_staff" || user.role === "restaurant_admin") && fetchedHotels.length > 1));
 
       const uniqueById = <T extends { id: string }>(items: T[]) =>
         Array.from(new Map(items.map((item) => [item.id, item])).values());
@@ -726,29 +728,27 @@ export function PMSProvider({ children }: { children: ReactNode }) {
           liabilitiesData,
           statsSettled,
         ] = await Promise.all([
-          aggregateByHotel(`/users`),
+          !isRestaurantRole ? aggregateByHotel(`/users`) : Promise.resolve([]),
           aggregateByHotel(`/rooms`),
-          aggregateByHotel(`/bookings`),
-          aggregateByHotel(`/bills`),
-          aggregateByHotel(`/invoices`),
-          aggregateByHotel(`/expenses`),
-          aggregateByHotel(`/advances`),
-          aggregateByHotel(`/misc-charges`),
-          aggregateByHotel(`/vouchers`),
+          !isRestaurantRole ? aggregateByHotel(`/bookings`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/bills`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/invoices`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/expenses`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/advances`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/misc-charges`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/vouchers`) : Promise.resolve([]),
           aggregateByHotel(`/restaurant/categories`),
           aggregateByHotel(`/restaurant/menu`),
           aggregateByHotel(`/restaurant/orders`),
           aggregateByHotel(`/restaurant/tables`),
-          aggregateByHotel(`/companies`),
-          Promise.resolve([]),
-          aggregateByHotel(`/room-blocks`),
-          aggregateByHotel(`/petty-cash`),
-          aggregateByHotel(`/liabilities`),
-          Promise.allSettled(
-            fetchedHotels.map((h: Hotel) => 
-               api.get(`/hotels/${h.id}/stats`, { headers: { Authorization: `Bearer ${token}` } })
-            )
-          ),
+          !isRestaurantRole ? aggregateByHotel(`/companies`) : Promise.resolve([]),
+          Promise.resolve([]), // vendors
+          !isRestaurantRole ? aggregateByHotel(`/room-blocks`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/petty-cash`) : Promise.resolve([]),
+          !isRestaurantRole ? aggregateByHotel(`/liabilities`) : Promise.resolve([]),
+          !isRestaurantRole 
+            ? Promise.allSettled(fetchedHotels.map((h: Hotel) => api.get(`/hotels/${h.id}/stats`, { headers: { Authorization: `Bearer ${token}` } })))
+            : Promise.resolve([]),
         ]);
 
         setAppUsers(Array.isArray(users) ? users : []);
@@ -800,6 +800,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         });
       } else {
         const config = { headers: { Authorization: `Bearer ${token}` } };
+        
+        // Prune API calls for restaurant roles to avoid 403 errors
         const [
           usersRes,
           roomsRes,
@@ -821,25 +823,25 @@ export function PMSProvider({ children }: { children: ReactNode }) {
           liabilitiesRes,
           statsRes,
         ] = await Promise.allSettled([
-          api.get(`/users${consolidatedQp}`, config),
+          !isRestaurantRole ? api.get(`/users${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
           api.get(`/rooms${consolidatedQp}`, config),
-          api.get(`/bookings${consolidatedQp}`, config),
-          api.get(`/bills${consolidatedQp}`, config),
-          api.get(`/invoices${consolidatedQp}`, config),
-          api.get(`/expenses${consolidatedQp}`, config),
-          api.get(`/advances${consolidatedQp}`, config),
-          api.get(`/misc-charges${consolidatedQp}`, config),
-          api.get(`/vouchers${consolidatedQp}`, config),
+          !isRestaurantRole ? api.get(`/bookings${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/bills${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/invoices${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/expenses${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/advances${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/misc-charges${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/vouchers${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
           api.get(`/restaurant/categories${consolidatedQp}`, config),
           api.get(`/restaurant/menu${consolidatedQp}`, config),
           api.get(`/restaurant/orders${consolidatedQp}`, config),
           api.get(`/restaurant/tables${consolidatedQp}`, config),
-          api.get(`/companies${consolidatedQp}`, config),
-          Promise.resolve({ data: { data: [] } }),
-          api.get(`/room-blocks${consolidatedQp}`, config),
-          api.get(`/petty-cash${consolidatedQp}`, config),
-          api.get(`/liabilities${consolidatedQp}`, config),
-          api.get(`/hotels${currentHotelId ? `/${currentHotelId}` : ""}/stats`, config),
+          !isRestaurantRole ? api.get(`/companies${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          Promise.resolve({ data: { data: [] } }), // vendors placeholder
+          !isRestaurantRole ? api.get(`/room-blocks${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/petty-cash${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/liabilities${consolidatedQp}`, config) : Promise.resolve({ data: { data: [] } }),
+          !isRestaurantRole ? api.get(`/hotels${currentHotelId ? `/${currentHotelId}` : ""}/stats`, config) : Promise.resolve({ data: { data: {} } }),
         ]);
 
 

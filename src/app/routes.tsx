@@ -58,6 +58,7 @@ import { AdvancePayments } from "./pages/AdvancePayments";
 import { MiscCharges } from "./pages/MiscCharges";
 import { PaymentVouchers } from "./pages/PaymentVouchers";
 import { HotelManagement } from "./pages/HotelManagement";
+import HotelDayClosing from "./pages/HotelDayClosing";
 import { Settings } from "./pages/Settings";
 import { StewardManagement } from "./pages/StewardManagement";
 import { ServiceChargeReport } from "./pages/ServiceChargeReport";
@@ -239,6 +240,7 @@ const routes = [
   { path: "/admin/check-in", Component: CheckIn },
   { path: "/admin/checkout", Component: CheckOut },
   { path: "/admin/rooms", Component: SuspendedRoomManagement },
+  { path: "/admin/hotel-day-closing", Component: HotelDayClosing },
 
   // Restaurant
   { path: "/admin/restaurant/rooms", element: <RestaurantProtectedRoute><SuspendedRestaurantRoomSelector /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
@@ -319,6 +321,7 @@ const routes = [
   { path: "/hotel/advances", Component: AdvancePayments },
   { path: "/hotel/misc-charges", Component: MiscCharges },
   { path: "/hotel/vouchers", Component: PaymentVouchers },
+  { path: "/hotel/day-closing", Component: HotelDayClosing },
   // Restaurant
   { path: "/hotel/restaurant/rooms", element: <RestaurantProtectedRoute><SuspendedRestaurantRoomSelector /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/hotel/restaurant/pos", element: <RestaurantProtectedRoute><RestaurantPOS /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },

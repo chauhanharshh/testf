@@ -105,21 +105,16 @@ export function RestaurantRoomSelector() {
             if (response.data?.status === 'success') {
                 const rawStatuses = response.data.data || {};
                 
-                // BUG FIX: Filter statuses based on manual cleaning timestamps
+                // Filter statuses based on manual cleaning timestamps
                 const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}";
                 let cleanedMap: Record<string, number> = {};
-                try {
-                    cleanedMap = JSON.parse(cleanedRaw);
-                } catch {
-                    cleanedMap = {};
-                }
+                try { cleanedMap = JSON.parse(cleanedRaw); } catch { cleanedMap = {}; }
 
                 const filteredStatuses: Record<string, 'FREE' | 'ACTIVE_KOT' | 'BILLED'> = { ...rawStatuses };
                 
                 Object.keys(cleanedMap).forEach(roomId => {
-                    if (filteredStatuses[roomId] === 'BILLED') {
-                        // If it came back as BILLED but was recently cleaned, force it to FREE
-                        // until a new ACTIVE_KOT is detected (which means a new order)
+                    // If backend says BILLED or ACTIVE_KOT but room was cleaned, force FREE
+                    if (filteredStatuses[roomId] === 'BILLED' || filteredStatuses[roomId] === 'ACTIVE_KOT') {
                         filteredStatuses[roomId] = 'FREE';
                     }
                 });
@@ -503,76 +498,58 @@ export function RestaurantRoomSelector() {
     };
 
 
-    const isCardBilled = (item: any) => {
-        const itemId = String(item?.id || "");
-        const itemNumber = String(item?.tableId || item?.roomNumber || "").trim();
-        const hotelId = String(item?.hotelId || currentHotelId || "").trim();
-        const tableToken = `table:${itemNumber}`;
-        const roomToken = `room:${itemNumber}`;
-
-        // Check if recently cleaned
-        const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}";
-        let cleanedMap: Record<string, number> = {};
+    // Get the cleaning timestamp for an item (0 = never cleaned)
+    const getCleanedAt = (itemId: string): number => {
         try {
-            cleanedMap = JSON.parse(cleanedRaw);
-        } catch {
-            cleanedMap = {};
-        }
-        
-        if (cleanedMap[itemId]) {
-            // Already cleaned, but we rely on handleConfirmCleaned clearing Billed states.
-        }
-
-        if (item?.isTable) {
-            return (
-                billedRooms.includes(itemId) ||
-                billedRooms.includes(tableToken) ||
-                Boolean(billedItems[itemId]) ||
-                Boolean(billedItems[tableToken]) ||
-                Boolean(billedItems[itemNumber])
-            );
-        }
-
-        return (
-            billedRooms.includes(itemId) ||
-            Boolean(billedItems[itemId])
-        );
+            const cleanedMap: Record<string, number> = JSON.parse(localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}");
+            return cleanedMap[itemId] || 0;
+        } catch { return 0; }
     };
 
-    const isCardKotCut = (item: any) => {
+    // Unified card status: 'ACTIVE_KOT' | 'BILLED' | 'FREE'
+    // Single source of truth for card color. Backend polledStatus is highest priority.
+    const getCardStatus = (item: any, polledStatus?: string): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
         const itemId = String(item?.id || "");
         const itemNumber = String(item?.tableId || item?.roomNumber || "").trim();
         const hotelId = String(item?.hotelId || currentHotelId || "").trim();
-        const tableToken = item?.isTable
-            ? `table:${hotelId}:${itemNumber}`
-            : "";
+        const tableToken = item?.isTable ? `table:${hotelId}:${itemNumber}` : "";
+        const tableTokenSimple = `table:${itemNumber}`;
+        const cleanedAt = getCleanedAt(itemId);
 
-        // Check if recently cleaned
-        const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}";
-        let cleanedMap: Record<string, number> = {};
-        try {
-            cleanedMap = JSON.parse(cleanedRaw);
-        } catch {
-            cleanedMap = {};
-        }
-        
-        const cleanedAt = cleanedMap[itemId] || 0;
+        // Backend polledStatus is the most reliable — use it directly
+        // (fetchRoomStatuses already filters BILLED/ACTIVE_KOT based on cleanedAt)
+        if (polledStatus === 'ACTIVE_KOT') return 'ACTIVE_KOT';
+        if (polledStatus === 'BILLED') return 'BILLED';
+        if (polledStatus === 'FREE') return 'FREE';
 
-        // Check local/optimistic state first
-        const isLocalRed = kotRooms.includes(itemId) || (tableToken.length > 0 && kotRooms.includes(tableToken));
-        if (isLocalRed) return true;
-
-        // Check server-side KOTs as fallback
-        return allKOTs.some(k => {
-            const kotTime = k.createdAt ? new Date(k.createdAt).getTime() : (k.printedAt ? new Date(k.printedAt).getTime() : 0);
+        // No backend status yet — use local optimistic state
+        // Check if any server KOT was created AFTER the room was last cleaned
+        const hasActiveKOTAfterClean = allKOTs.some(k => {
+            const kotTime = k.createdAt ? new Date(k.createdAt).getTime() : 0;
             const isMatch = (String(k.order?.roomId) === itemId || String(k.order?.roomNumber) === itemNumber) &&
                 String(k.hotelId) === hotelId &&
                 String(k.status).toUpperCase() === 'OPEN';
-            
-            // If it's a match, it's only active if it was created AFTER it was last cleaned
             return isMatch && kotTime > cleanedAt;
         });
+
+        // Local kotRooms (optimistic) — only count if it's a fresh state (no prior cleaning)
+        // After cleaning, we rely on server KOTs only to prevent stale cache showing Red
+        const isInKotRooms = (kotRooms.includes(itemId) || (tableToken && kotRooms.includes(tableToken))) && cleanedAt === 0;
+
+        // Billed state (from localStorage events when POS generates a bill)
+        const isBilled = item?.isTable
+            ? (billedRooms.includes(itemId) || billedRooms.includes(tableToken) || billedRooms.includes(tableTokenSimple) ||
+               Boolean(billedItems[itemId]) || Boolean(billedItems[tableToken]) || Boolean(billedItems[itemNumber]))
+            : (billedRooms.includes(itemId) || Boolean(billedItems[itemId]));
+
+        // Priority: ACTIVE_KOT > BILLED > FREE
+        if (hasActiveKOTAfterClean || isInKotRooms) return 'ACTIVE_KOT';
+        if (isBilled) return 'BILLED';
+        return 'FREE';
     };
+
+    const isCardBilled = (item: any) => getCardStatus(item) === 'BILLED';
+    const isCardKotCut = (item: any) => getCardStatus(item) === 'ACTIVE_KOT';
 
     const getKOTWallPath = () => {
         return user?.role === "admin" ? "/admin/restaurant/kot-wall" : "/hotel/restaurant/kot-wall";
@@ -581,14 +558,16 @@ export function RestaurantRoomSelector() {
     const handleRoomCardClick = (room: any) => {
         const roomId = room.id;
         const polledStatus = roomStatuses[roomId] || roomStatuses[`room:${room.roomNumber}`] || roomStatuses[`table:${currentHotelId}:${room.roomNumber}`] || roomStatuses[room.tableId];
+        const cardStatus = getCardStatus(room, polledStatus);
 
-        // NEW LOGIC: Clicking a Yellow card (Billed) triggers cleaning confirmation
-        if (isCardBilled(room) || polledStatus === 'BILLED') {
+        // Yellow card (Billed) → show cleaning confirmation
+        if (cardStatus === 'BILLED') {
             setRoomToClean(room);
             setShowCleanConfirm(true);
             return;
         }
 
+        // Blue (Free) or Red (Active KOT) → navigate to POS
         if (clickTimersRef.current[roomId]) {
             window.clearTimeout(clickTimersRef.current[roomId]);
         }
@@ -637,10 +616,14 @@ export function RestaurantRoomSelector() {
         localStorage.setItem("billedRooms", JSON.stringify(updated));
         setBilledRooms([...updated]);
 
+        // Clear ALL references to this room/table from kotRooms
+        const itemNum = String(roomToClean?.tableId || roomToClean?.roomNumber || "").trim();
         const nextKotRooms = readStoredList("kotRooms").filter((id) => 
             id !== roomId && 
             id !== tableToken && 
-            id !== legacyTableToken
+            id !== legacyTableToken &&
+            id !== itemNum &&
+            !id.endsWith(`:${itemNum}`) // catch table:hotelId:tableNum tokens
         );
         localStorage.setItem("kotRooms", JSON.stringify(nextKotRooms));
         setKotRooms(nextKotRooms);
@@ -904,11 +887,12 @@ export function RestaurantRoomSelector() {
                                                         let finalBg = "#3B82F6"; // Default Blue
                                                         let finalText = "#ffffff";
 
-                                                        // Priority Logic: ACTIVE_KOT > BILLED > FREE
-                                                        if (isCardKotCut(table) || polledStatus === 'ACTIVE_KOT') {
+                                                        // Unified status: backend polledStatus takes priority, then local state
+                                                        const cardStatus = getCardStatus(table, polledStatus);
+                                                        if (cardStatus === 'ACTIVE_KOT') {
                                                             finalBg = "#EF4444"; // Red
                                                             finalText = "#ffffff";
-                                                        } else if (isCardBilled(table) || polledStatus === 'BILLED') {
+                                                        } else if (cardStatus === 'BILLED') {
                                                             finalBg = "#F59E0B"; // Yellow
                                                             finalText = "#ffffff";
                                                         } else {
@@ -961,11 +945,12 @@ export function RestaurantRoomSelector() {
                                                     let finalBg = "#3B82F6"; // Default Blue
                                                     let finalText = "#ffffff";
 
-                                                    // Priority Logic: ACTIVE_KOT > BILLED > FREE
-                                                    if (isCardKotCut(room) || polledStatus === 'ACTIVE_KOT') {
+                                                    // Unified status: backend polledStatus takes priority, then local state
+                                                    const cardStatus = getCardStatus(room, polledStatus);
+                                                    if (cardStatus === 'ACTIVE_KOT') {
                                                         finalBg = "#EF4444"; // Red
                                                         finalText = "#ffffff";
-                                                    } else if (isCardBilled(room) || polledStatus === 'BILLED') {
+                                                    } else if (cardStatus === 'BILLED') {
                                                         finalBg = "#F59E0B"; // Yellow
                                                         finalText = "#ffffff";
                                                     } else {

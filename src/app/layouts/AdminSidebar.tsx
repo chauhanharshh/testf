@@ -173,6 +173,11 @@ const ADMIN_SECTIONS: NavSection[] = [
         path: "/admin/vouchers",
         icon: <BookmarkCheck className="w-4 h-4" />,
       },
+      {
+        label: "Hotel Day Closing",
+        path: "/admin/hotel-day-closing",
+        icon: <CheckCircle className="w-4 h-4" />,
+      },
     ],
   },
   {

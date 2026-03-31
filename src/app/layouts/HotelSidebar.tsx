@@ -99,6 +99,11 @@ const HOTEL_SECTIONS: NavSection[] = [
         icon: <BookmarkCheck className="w-4 h-4" />,
       },
       {
+        label: "Day Closing",
+        path: "/hotel/day-closing",
+        icon: <CheckCircle className="w-4 h-4" />,
+      },
+      {
         label: "New Reservation",
         path: "/hotel/reservations",
         icon: <BookOpen className="w-4 h-4" />,
