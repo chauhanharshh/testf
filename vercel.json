@@ -2,7 +2,7 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "http://187.127.141.56/api/$1"
+      "dest": "/api/proxy"
     },
     {
       "handle": "filesystem"

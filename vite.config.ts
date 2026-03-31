@@ -24,5 +24,13 @@ export default defineConfig({
   assetsInclude: ['**/*.svg', '**/*.csv'],
   build: {
     target: 'esnext'
-  }
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://187.127.141.56',
+        changeOrigin: true,
+      },
+    },
+  },
 })
