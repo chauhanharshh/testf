@@ -79,6 +79,14 @@ export function CheckOut() {
       setIsProcessing(true);
       setError(null);
 
+      console.log("CheckOut.tsx handleProcessCheckout sending to updates:", {
+        status: "checked_out",
+        finalPayment: balanceDue > 0 ? balanceDue : 0,
+        paymentMode: paymentMode || "cash",
+        paymentMethod: paymentMode?.toUpperCase() || "CASH",
+      });
+
+
       await updateBooking(selectedBooking.id, {
         status: "checked_out",
         finalPayment: balanceDue > 0 ? balanceDue : 0,

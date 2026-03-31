@@ -4,44 +4,27 @@ import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Hotel } from "../contexts/PMSContext";
 import api from "../services/api";
-import { AlertCircle, Building2, ChevronDown, RefreshCw, ClipboardPlus, HandCoins, X, CheckCircle, Printer, PlusCircle } from "lucide-react";
-
-
-const readStoredList = (key: string) => {
-    try {
-        const raw = localStorage.getItem(key) || "[]";
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
-    } catch {
-        return [];
-    }
-};
+import { Building2, ChevronDown, RefreshCw, ClipboardPlus, HandCoins, X, CheckCircle, Printer, PlusCircle } from "lucide-react";
+import { toast } from "sonner";
 
 export function RestaurantRoomSelector() {
     const { user, currentHotelId, setCurrentHotelId } = useAuth();
-    const { getCheckedInRooms, getKOTs, hotels, updateHotel, systemSettings, rooms, clearRestaurantKOTsForRoom, restaurantTables } = usePMS();
+    const { hotels, updateHotel, systemSettings, rooms, restaurantTables } = usePMS();
+
 
     const navigate = useNavigate();
-    const [checkedInRooms, setCheckedInRooms] = useState<any[]>([]);
     const [allHotelsRooms, setAllHotelsRooms] = useState<any[]>([]);
     const [isRoomsLoading, setIsRoomsLoading] = useState(false);
     const [allKOTs, setAllKOTs] = useState<any[]>([]);
-    const [roomsWithOpenKOT, setRoomsWithOpenKOT] = useState<Set<string>>(new Set());
-    const [tablesWithOpenKOT, setTablesWithOpenKOT] = useState<Set<string>>(new Set());
-    const [kotRooms, setKotRooms] = useState<string[]>(() => readStoredList("kotRooms"));
-    const [billedRooms, setBilledRooms] = useState<string[]>(() => readStoredList("billedRooms"));
-    const [billedItems, setBilledItems] = useState<Record<string, boolean>>({});
     const [showCleanConfirm, setShowCleanConfirm] = useState(false);
     const [roomToClean, setRoomToClean] = useState<any | null>(null);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: any } | null>(null);
-    const [refreshTick, setRefreshTick] = useState(0);
-    const clickTimersRef = useRef<Record<string, number>>({});
-    // Fixed: ref guards to stop infinite polling loop on network failure
-    const isFetchingRef = useRef(false);
-    const hasFetchErrorRef = useRef(false);
+    const clickTimersRef = useRef<Record<string, NodeJS.Timeout>>({});
+    
+    // Polling and Status State
     const [roomStatuses, setRoomStatuses] = useState<Record<string, 'FREE' | 'ACTIVE_KOT' | 'BILLED'>>({});
     const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
-    const userAssignedHotelId = user?.hotelId || "";
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
     const isH4U = user?.role === "admin" || user?.role === "super_admin";
     const isRestaurantAdmin = user?.role === "restaurant_admin";
@@ -56,7 +39,6 @@ export function RestaurantRoomSelector() {
     });
 
     useEffect(() => {
-        // Keep local state in sync with the toggle on RestaurantPOS
         const handler = (evt: Event) => {
             const ce = evt as CustomEvent<{ enabled: boolean }>;
             if (!ce.detail || typeof ce.detail.enabled !== "boolean") return;
@@ -89,9 +71,7 @@ export function RestaurantRoomSelector() {
     const adminHasPosBossMode = visibleHotels.some(h => h.posBossMode === true);
     const isBossAdmin = isH4U ? (bossModeViewEnabled && adminHasPosBossMode) : (user?.role === "admin" || isPosBossMode || isRestaurantAdmin);
 
-    // Fixed: Restaurant Staff now gets all admin hotels (same as Boss Mode)
     const availableHotels = visibleHotels;
-
     const [isUpdatingShowRooms, setIsUpdatingShowRooms] = useState(false);
 
     const fetchRoomStatuses = useCallback(async () => {
@@ -103,87 +83,60 @@ export function RestaurantRoomSelector() {
 
             const response = await api.get('/restaurant/room-statuses', { params });
             if (response.data?.status === 'success') {
-                const rawStatuses = response.data.data || {};
-                
-                // Filter statuses based on manual cleaning timestamps
-                const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}";
-                let cleanedMap: Record<string, number> = {};
-                try { cleanedMap = JSON.parse(cleanedRaw); } catch { cleanedMap = {}; }
-
-                const filteredStatuses: Record<string, 'FREE' | 'ACTIVE_KOT' | 'BILLED'> = { ...rawStatuses };
-                
-                Object.keys(cleanedMap).forEach(roomId => {
-                    // If backend says BILLED or ACTIVE_KOT but room was cleaned, force FREE
-                    if (filteredStatuses[roomId] === 'BILLED' || filteredStatuses[roomId] === 'ACTIVE_KOT') {
-                        filteredStatuses[roomId] = 'FREE';
-                    }
-                });
-
-                setRoomStatuses(filteredStatuses);
+                setRoomStatuses(response.data.data || {});
             }
         } catch (err) {
             console.error('Polling room statuses failed:', err);
         }
     }, [currentHotelId, availableHotels.length, user]);
 
-    const handleRefresh = () => {
-        hasFetchErrorRef.current = false;
-        setRefreshTick((prev) => prev + 1);
-        setKotRooms(readStoredList("kotRooms"));
-        setBilledRooms(readStoredList("billedRooms"));
-        fetchRoomStatuses();
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        await Promise.all([
+            fetchRoomStatuses(),
+            fetchRoomAndKotData()
+        ]);
+        setIsRefreshing(false);
     };
+
+    useEffect(() => {
+        fetchRoomStatuses();
+        pollingTimerRef.current = setInterval(fetchRoomStatuses, 8000); // 8 second polling
+        return () => {
+            if (pollingTimerRef.current) clearInterval(pollingTimerRef.current);
+        };
+    }, [fetchRoomStatuses]);
 
     const handleToggleShowAllRooms = async (newValue: boolean) => {
         if (!currentHotelId || isUpdatingShowRooms) return;
         setIsUpdatingShowRooms(true);
         try {
             await updateHotel(currentHotelId, { showAllRooms: newValue });
-            // Refresh parent state or just reload data
             handleRefresh();
         } catch (err) {
             console.error("Failed to update showAllRooms setting:", err);
-            alert("Failed to update setting. Please try again.");
+            toast.error("Failed to update setting");
         } finally {
             setIsUpdatingShowRooms(false);
         }
     };
 
-    // Auto-select first hotel only on initial mount if state is null
     const hasAutoSelected = useRef(false);
     useEffect(() => {
         if (!hasAutoSelected.current && currentHotelId === null) {
             hasAutoSelected.current = true;
-            // If user has a specific assigned hotel, use that
             if (user?.hotelId) {
                 setCurrentHotelId(user.hotelId);
             }
-            // Otherwise, if they are in a multi-hotel environment, pick the first one
             else if (availableHotels.length > 0 && (systemSettings?.enableRestaurantMultiHotel || isBossAdmin)) {
                 setCurrentHotelId(availableHotels[0].id);
             }
         }
     }, [availableHotels, systemSettings, user?.hotelId, isBossAdmin, currentHotelId, setCurrentHotelId]);
 
-    // When boss-mode view toggle changes EXPLICITLY, update selection
-    const prevBossModeRef = useRef(bossModeViewEnabled);
-    useEffect(() => {
-        if (!isH4U) return;
-        if (prevBossModeRef.current !== bossModeViewEnabled) {
-            prevBossModeRef.current = bossModeViewEnabled;
-            if (bossModeViewEnabled && adminHasPosBossMode) {
-                setCurrentHotelId(null);
-            } else {
-                setCurrentHotelId(user?.hotelId || null);
-            }
-        }
-    }, [isH4U, bossModeViewEnabled, adminHasPosBossMode, user?.hotelId, setCurrentHotelId]);
-
-    // Derived active hotel details
     const activeHotel = currentHotelId
         ? availableHotels.find((h) => String(h.id) === String(currentHotelId))
         : { name: isBossAdmin ? "All Hotels (Consolidated)" : "Unknown Hotel", showAllRooms: false } as Hotel;
-
 
     const currentHotelRooms = useMemo(() => {
         return rooms
@@ -191,6 +144,7 @@ export function RestaurantRoomSelector() {
             .map((r: any) => ({
                 id: r.id,
                 roomNumber: r.roomNumber,
+                restaurantStatus: r.restaurantStatus,
                 bookings: r.bookings || [],
                 status: r.status,
                 hotelId: r.hotelId,
@@ -198,40 +152,28 @@ export function RestaurantRoomSelector() {
     }, [rooms, currentHotelId]);
 
     const getRestaurantRooms = useCallback(() => {
-        // Use allHotelsRooms if it has data, otherwise fallback to context rooms
         const roomsToFilter = allHotelsRooms.length > 0 ? allHotelsRooms : currentHotelRooms;
 
         return roomsToFilter.filter((r: any) => {
-            // BUG 2 FIX: Look up the showAllRooms setting for THIS room's hotel
             const hotelIdStr = String(r.hotelId || "");
             const roomHotel = availableHotels.find(h => String(h.id) === hotelIdStr);
             const hotelShowAll = roomHotel ? roomHotel.showAllRooms === true : false;
 
-            // IF showAllRooms is enabled for this hotel -> show all rooms
             if (hotelShowAll) return true;
 
-
-
-            // IF showAllRooms is disabled -> ONLY show checked-in/occupied rooms
             const roomStatus = String(r?.status || "").toLowerCase();
             const hasCheckedInBooking = r.bookings?.some((b: any) => {
                 const bStatus = String(b.status || "").toLowerCase();
                 return bStatus === "checked_in" || bStatus === "checked-in" || bStatus === "occupied";
             });
 
-            // If it has a checked-in booking, it must be visible
             if (hasCheckedInBooking) return true;
-
-            // Otherwise, only show if status itself is occupied/checked-in
             return roomStatus === "occupied" || roomStatus === "checked-in" || roomStatus === "checked_in";
         });
 
-    }, [allHotelsRooms, currentHotelRooms, visibleHotels]);
+    }, [allHotelsRooms, currentHotelRooms, availableHotels]);
 
     const showAllRooms = activeHotel?.showAllRooms === true;
-
-
-
     const filteredRooms = useMemo(() => getRestaurantRooms(), [getRestaurantRooms]);
 
     const roomGroups = useMemo(() => {
@@ -243,7 +185,6 @@ export function RestaurantRoomSelector() {
             return [{ hotelId: currentHotelId, hotelName, rooms: selectedHotelRooms }];
         }
 
-        // Consolidated View - Group by Hotel
         const groups: any[] = [];
         availableHotels.forEach(hotel => {
             const hotelRooms = filteredRooms.filter(r => String(r.hotelId) === String(hotel.id));
@@ -270,209 +211,88 @@ export function RestaurantRoomSelector() {
         })).filter(group => group.tables.length > 0);
     }, [currentHotelId, availableHotels, restaurantTables]);
 
-    // Fixed: useCallback so fetchRoomAndKotData identity is stable across renders
     const fetchRoomAndKotData = useCallback(async () => {
-        // Fixed: skip if a request is already in-flight
-        if (isFetchingRef.current) return;
-        // Fixed: halt loop on network failure; only manual Refresh resets this
-        if (hasFetchErrorRef.current) return;
-
-        // Fixed: added adminId support to prevent 500 on multi-hotel fetch
         const safeHotelId = currentHotelId && currentHotelId !== 'all' ? currentHotelId : null;
         const safeAdminId = user?.hotel?.adminId || (user as any)?.adminId;
 
-        if (!safeHotelId && !safeAdminId) {
-            return;
-        }
+        if (!safeHotelId && !safeAdminId) return;
 
-        isFetchingRef.current = true;
         setIsRoomsLoading(true);
-        let isMounted = true;
-
         try {
-            // Fixed: use 'all' sentinel for consolidated view
             const fetchHotelId = currentHotelId || 'all';
             const params = fetchHotelId === 'all'
                 ? { hotelId: 'all', adminId: safeAdminId }
                 : { hotelId: fetchHotelId };
 
-            // Fixed: separated fetches — room display works even if KOT fetch fails
             try {
-                const roomData = await getCheckedInRooms(fetchHotelId);
-                if (isMounted) setCheckedInRooms(roomData);
-            } catch (err) {
-                console.error('Room fetch failed:', err);
-                hasFetchErrorRef.current = true; // stop re-triggering on failure
-            }
-
-            try {
-                // Fetch all rooms from all hotels if 'all' is selected
                 const response = await api.get("/restaurant/rooms", { params });
-                if (isMounted) {
-                    const selectedHotelRooms = (response?.data?.data || []).map((r: any) => ({
-                        id: r.id,
-                        roomNumber: r.roomNumber,
-                        bookings: r.bookings || [],
-                        status: r.status,
-                        hotelId: r.hotelId || r.hotel?.id || (currentHotelId || r.hotelId),
-                    }));
-                    setAllHotelsRooms(selectedHotelRooms);
-                }
+                const selectedHotelRooms = (response?.data?.data || []).map((r: any) => ({
+                    id: r.id,
+                    roomNumber: r.roomNumber,
+                    restaurantStatus: r.restaurantStatus,
+                    bookings: r.bookings || [],
+                    status: r.status,
+                    hotelId: r.hotelId || r.hotel?.id || (currentHotelId || r.hotelId),
+                }));
+                setAllHotelsRooms(selectedHotelRooms);
             } catch (err) {
                 console.error('Hotel rooms fetch failed:', err);
             }
 
+            // Added: room card color based on KOT status
+            // red=open KOT, yellow=bill done (CONVERTED), default=ready
+            // Use direct api calls to avoid the isFetchingKOTsRef concurrency guard in getKOTs
             try {
-                // Fixed: use selectedHotelId for KOT matching, show red for OPEN KOTs
-                const openKots = await getKOTs("OPEN", fetchHotelId);
-                if (!isMounted) return;
+                const adminId = user?.hotel?.adminId || (user as any)?.adminId;
+                const kotParams: any = {};
+                if (fetchHotelId !== 'all') kotParams.hotelId = fetchHotelId;
+                if (adminId) kotParams.adminId = adminId;
+                const kotHeader = fetchHotelId !== 'all'
+                    ? { headers: { 'X-Hotel-ID': fetchHotelId } }
+                    : { headers: { 'X-Hotel-ID': 'all' } };
 
-                const relevantKots = (openKots || []).filter((kot: any) => {
-                    return !currentHotelId || kot.hotelId === currentHotelId;
-                });
+                const [openRes, convertedRes] = await Promise.all([
+                    api.get('/restaurant/kots', { params: { ...kotParams, status: 'OPEN' }, ...kotHeader }).catch(() => ({ data: { data: [] as any[] } })),
+                    api.get('/restaurant/kots', { params: { ...kotParams, status: 'CONVERTED' }, ...kotHeader }).catch(() => ({ data: { data: [] as any[] } })),
+                ]);
 
+                const openKots = openRes.data?.data || [];
+                const convertedKots = convertedRes.data?.data || [];
+                const allFetched = [...openKots, ...convertedKots];
+                const relevantKots = currentHotelId
+                    ? allFetched.filter((kot: any) => kot.hotelId === currentHotelId)
+                    : allFetched;
                 setAllKOTs(relevantKots);
-
-                const roomIdsWithOpenKOT = new Set<string>(
-                    relevantKots
-                        .map((kot: any) => kot.order?.roomId)
-                        .filter((roomId: unknown): roomId is string => typeof roomId === "string" && roomId.length > 0)
-                );
-                const tableNumbersWithOpenKOT = new Set<string>(
-                    relevantKots
-                        .map((kot: any) => {
-                            const tableNo = String(kot.order?.tableNumber || "").trim();
-                            const hotelId = String(kot.hotelId || "").trim();
-                            return tableNo && hotelId ? `${hotelId}:${tableNo}` : "";
-                        })
-                        .filter((tableNo: string) => tableNo.length > 0)
-                );
-
-                setRoomsWithOpenKOT(roomIdsWithOpenKOT);
-                setTablesWithOpenKOT(tableNumbersWithOpenKOT);
-
-                const kotTokens = [
-                    ...Array.from(roomIdsWithOpenKOT),
-                    ...Array.from(tableNumbersWithOpenKOT).map((tableToken) => `table:${tableToken}`),
-                ];
-                localStorage.setItem("kotRooms", JSON.stringify(kotTokens));
-                setKotRooms(kotTokens);
             } catch (err) {
                 console.error('KOT fetch failed:', err);
-                hasFetchErrorRef.current = true; // stop re-triggering on failure
             }
+
         } finally {
-            isFetchingRef.current = false;
-            if (isMounted) setIsRoomsLoading(false);
-            isMounted = false;
+            setIsRoomsLoading(false);
         }
-    }, [currentHotelId, getCheckedInRooms, getKOTs]);
+    }, [currentHotelId, user]);
+
 
     useEffect(() => {
-        // Fixed: reset error guard when hotel changes or user manually refreshes (refreshTick)
-        hasFetchErrorRef.current = false;
         fetchRoomAndKotData();
-    }, [currentHotelId, refreshTick, fetchRoomAndKotData]);
+    }, [currentHotelId, fetchRoomAndKotData]);
 
-
+    // Added: listen for KOT/bill events to refresh room card colors immediately
     useEffect(() => {
-        fetchRoomStatuses();
-    }, [fetchRoomStatuses]);
-
-    // Handle Optimistic Updates from Event
-    useEffect(() => {
-        const handleStatusUpdate = (evt: any) => {
-            const { roomId, status } = evt.detail || {};
-            if (roomId && status) {
-                setRoomStatuses(prev => ({ ...prev, [roomId]: status }));
-            }
+        const refresh = () => {
+            fetchRoomAndKotData();
+            fetchRoomStatuses();
         };
-        window.addEventListener('restaurant:room-status-optimistic', handleStatusUpdate);
-        return () => window.removeEventListener('restaurant:room-status-optimistic', handleStatusUpdate);
-    }, []);
-
-    useEffect(() => {
-        const syncKotRooms = async () => {
-            try {
-                const openKots = await getKOTs("OPEN");
-                const relevantKots = (openKots || []).filter((kot: any) => {
-                    return !currentHotelId || kot.hotelId === currentHotelId;
-                });
-
-                const roomTokens = relevantKots
-                    .map((kot: any) => String(kot.order?.roomId || "").trim())
-                    .filter((id: string) => id.length > 0);
-
-                const tableTokens = relevantKots
-                    .map((kot: any) => {
-                        const tableNo = String(kot.order?.tableNumber || "").trim();
-                        const hotelId = String(kot.hotelId || "").trim();
-                        return tableNo && hotelId ? `table:${hotelId}:${tableNo}` : "";
-                    })
-                    .filter((id: string) => id.length > 0);
-
-                const merged = Array.from(new Set([...roomTokens, ...tableTokens]));
-                localStorage.setItem("kotRooms", JSON.stringify(merged));
-                setKotRooms(merged);
-            } catch {
-                setKotRooms(readStoredList("kotRooms"));
-            }
-        };
-
-        const handleKotsUpdated = () => {
-            syncKotRooms();
-        };
-
-        syncKotRooms();
-        window.addEventListener("restaurant:kots-updated", handleKotsUpdated as EventListener);
+        window.addEventListener('kot-created', refresh);
+        window.addEventListener('bill-generated', refresh);
+        window.addEventListener('restaurant:kots-updated', refresh);
         return () => {
-            window.removeEventListener("restaurant:kots-updated", handleKotsUpdated as EventListener);
+            window.removeEventListener('kot-created', refresh);
+            window.removeEventListener('bill-generated', refresh);
+            window.removeEventListener('restaurant:kots-updated', refresh);
         };
-        // Fixed: removed showAllRooms — it doesn't affect which KOTs are fetched, only UI filtering
-    }, [currentHotelId, getKOTs]);
+    }, [fetchRoomAndKotData, fetchRoomStatuses]);
 
-    useEffect(() => {
-        const loadBilledRooms = () => {
-            const raw = localStorage.getItem("billedRooms") || "[]";
-            const rawItems = localStorage.getItem("billedItems") || "{}";
-            try {
-                const parsed = JSON.parse(raw);
-                const next = Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
-                setBilledRooms([...next]);
-            } catch {
-                setBilledRooms([]);
-            }
-
-            try {
-                const parsedItems = JSON.parse(rawItems);
-                const nextItems = Object.entries(parsedItems || {}).reduce<Record<string, boolean>>((acc, [key, value]) => {
-                    if (typeof key === "string" && Boolean(value)) {
-                        acc[key] = true;
-                    }
-                    return acc;
-                }, {});
-                setBilledItems(nextItems);
-            } catch {
-                setBilledItems({});
-            }
-        };
-
-        loadBilledRooms();
-        window.addEventListener("restaurant:billed-rooms-updated", loadBilledRooms as EventListener);
-        return () => {
-            window.removeEventListener("restaurant:billed-rooms-updated", loadBilledRooms as EventListener);
-        };
-    }, []);
-
-    useEffect(() => {
-        if (import.meta.env?.DEV) {
-            const tableCount = tableHotelGroups.reduce((acc, g) => acc + g.tables.length, 0);
-            console.log("Hotel Rooms:", filteredRooms);
-            console.log("Tables:", tableCount);
-        }
-    }, [filteredRooms, tableHotelGroups]);
-
-    // Create a base path depending on the user role to redirect correctly
     const getPosPath = () => {
         return user?.role === "admin" ? "/admin/restaurant/pos" : "/hotel/restaurant/pos";
     };
@@ -497,55 +317,37 @@ export function RestaurantRoomSelector() {
         });
     };
 
-
-    // Get the cleaning timestamp for an item (0 = never cleaned)
-    const getCleanedAt = (itemId: string): number => {
-        try {
-            const cleanedMap: Record<string, number> = JSON.parse(localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}");
-            return cleanedMap[itemId] || 0;
-        } catch { return 0; }
-    };
-
-    // Unified card status: 'ACTIVE_KOT' | 'BILLED' | 'FREE'
-    // Single source of truth for card color. Backend polledStatus is highest priority.
-    const getCardStatus = (item: any, polledStatus?: string): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
+    // Added: room card color based on KOT status
+    // red=open KOT, yellow=bill done (CONVERTED), default=ready
+    const getRoomKOTStatus = (item: any): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
         const itemId = String(item?.id || "");
-        const itemNumber = String(item?.tableId || item?.roomNumber || "").trim();
-        const hotelId = String(item?.hotelId || currentHotelId || "").trim();
-        const tableToken = item?.isTable ? `table:${hotelId}:${itemNumber}` : "";
-        const tableTokenSimple = `table:${itemNumber}`;
-        const cleanedAt = getCleanedAt(itemId);
+        const selectedHotelIdForFilter = currentHotelId || '';
 
-        // Backend polledStatus is the most reliable — use it directly
-        // (fetchRoomStatuses already filters BILLED/ACTIVE_KOT based on cleanedAt)
-        if (polledStatus === 'ACTIVE_KOT') return 'ACTIVE_KOT';
-        if (polledStatus === 'BILLED') return 'BILLED';
-        if (polledStatus === 'FREE') return 'FREE';
-
-        // No backend status yet — use local optimistic state
-        // Check if any server KOT was created AFTER the room was last cleaned
-        const hasActiveKOTAfterClean = allKOTs.some(k => {
-            const kotTime = k.createdAt ? new Date(k.createdAt).getTime() : 0;
-            const isMatch = (String(k.order?.roomId) === itemId || String(k.order?.roomNumber) === itemNumber) &&
-                String(k.hotelId) === hotelId &&
-                String(k.status).toUpperCase() === 'OPEN';
-            return isMatch && kotTime > cleanedAt;
+        // For table items, match by table composite key
+        const roomKOTs = allKOTs.filter((kot: any) => {
+            const orderRoomId = kot?.order?.roomId || kot?.roomId;
+            const kotHotelId = kot?.hotelId || '';
+            if (item?.isTable) return false; // Tables use roomStatuses only
+            if (!orderRoomId) return false;
+            if (selectedHotelIdForFilter && kotHotelId !== selectedHotelIdForFilter) return false;
+            return orderRoomId === itemId;
         });
 
-        // Local kotRooms (optimistic) — only count if it's a fresh state (no prior cleaning)
-        // After cleaning, we rely on server KOTs only to prevent stale cache showing Red
-        const isInKotRooms = (kotRooms.includes(itemId) || (tableToken && kotRooms.includes(tableToken))) && cleanedAt === 0;
+        const hasOpenKOT = roomKOTs.some((k: any) => String(k.status || '').toUpperCase() === 'OPEN');
+        const hasConvertedKOT = roomKOTs.some((k: any) => String(k.status || '').toUpperCase() === 'CONVERTED');
 
-        // Billed state (from localStorage events when POS generates a bill)
-        const isBilled = item?.isTable
-            ? (billedRooms.includes(itemId) || billedRooms.includes(tableToken) || billedRooms.includes(tableTokenSimple) ||
-               Boolean(billedItems[itemId]) || Boolean(billedItems[tableToken]) || Boolean(billedItems[itemNumber]))
-            : (billedRooms.includes(itemId) || Boolean(billedItems[itemId]));
-
-        // Priority: ACTIVE_KOT > BILLED > FREE
-        if (hasActiveKOTAfterClean || isInKotRooms) return 'ACTIVE_KOT';
-        if (isBilled) return 'BILLED';
+        if (hasOpenKOT) return 'ACTIVE_KOT';
+        if (!hasOpenKOT && hasConvertedKOT) return 'BILLED';
         return 'FREE';
+    };
+
+    const getCardStatus = (item: any, overrideStatus?: string): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
+        const itemId = String(item?.id || "");
+        // Prefer KOT-derived status for rooms (more accurate than polled DB status)
+        // Fall back to polled roomStatuses for tables and when no KOT data
+        const kotStatus = !item?.isTable ? getRoomKOTStatus(item) : 'FREE';
+        if (kotStatus !== 'FREE') return kotStatus;
+        return (overrideStatus || roomStatuses[itemId] || 'FREE') as 'ACTIVE_KOT' | 'BILLED' | 'FREE';
     };
 
     const isCardBilled = (item: any) => getCardStatus(item) === 'BILLED';
@@ -557,22 +359,20 @@ export function RestaurantRoomSelector() {
 
     const handleRoomCardClick = (room: any) => {
         const roomId = room.id;
-        const polledStatus = roomStatuses[roomId] || roomStatuses[`room:${room.roomNumber}`] || roomStatuses[`table:${currentHotelId}:${room.roomNumber}`] || roomStatuses[room.tableId];
+        const polledStatus = roomStatuses[roomId];
         const cardStatus = getCardStatus(room, polledStatus);
 
-        // Yellow card (Billed) → show cleaning confirmation
         if (cardStatus === 'BILLED') {
             setRoomToClean(room);
             setShowCleanConfirm(true);
             return;
         }
 
-        // Blue (Free) or Red (Active KOT) → navigate to POS
         if (clickTimersRef.current[roomId]) {
             window.clearTimeout(clickTimersRef.current[roomId]);
         }
 
-        clickTimersRef.current[roomId] = window.setTimeout(() => {
+        clickTimersRef.current[roomId] = setTimeout(() => {
             handleRoomSelect(room);
             delete clickTimersRef.current[roomId];
         }, 220);
@@ -583,7 +383,7 @@ export function RestaurantRoomSelector() {
         setContextMenu({ x: event.clientX, y: event.clientY, item });
     };
 
-    const handleConfirmCleaned = () => {
+    const handleConfirmCleaned = async () => {
         const roomId = roomToClean?.id;
         if (!roomId) {
             setShowCleanConfirm(false);
@@ -591,98 +391,36 @@ export function RestaurantRoomSelector() {
             return;
         }
 
-        const raw = localStorage.getItem("billedRooms") || "[]";
-        let nextBilled: string[] = [];
         try {
-            const parsed = JSON.parse(raw);
-            nextBilled = Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
-        } catch {
-            nextBilled = [];
+            const currentHotelIdForApi = roomToClean.hotelId || currentHotelId;
+
+            // Clear room DB status
+            await api.put(`/restaurant/rooms/${roomId}/clear-status`, { hotelId: currentHotelIdForApi });
+
+            // Added: also cancel CONVERTED KOTs for this room so card goes back to default/blue
+            await api.patch('/restaurant/kots/clear-room', {
+                roomId,
+                hotelId: currentHotelIdForApi,
+            }).catch((err) => {
+                // Non-blocking — log but don't fail the overall clean
+                console.warn('[clear-room KOTs]', err?.response?.data?.error || err.message);
+            });
+
+            // Optimistically update local state
+            setRoomStatuses(prev => ({ ...prev, [roomId]: 'FREE' }));
+            // Also remove the CONVERTED KOTs from local list so the card turns blue immediately
+            setAllKOTs(prev => prev.filter((k: any) => {
+                const kotRoomId = k?.order?.roomId || k?.roomId;
+                return kotRoomId !== roomId;
+            }));
+            toast.success("Room marked as cleaned");
+        } catch (err) {
+            console.error("Failed to clear room status:", err);
+            toast.error("Failed to clear room status");
+        } finally {
+            setShowCleanConfirm(false);
+            setRoomToClean(null);
         }
-
-        const itemNumber = String(roomToClean?.tableId || roomToClean?.roomNumber || "").trim();
-        const hotelId = String(roomToClean?.hotelId || currentHotelId || "").trim();
-        const roomToken = `room:${itemNumber}`;
-        const tableToken = roomToClean?.isTable ? `table:${hotelId}:${itemNumber}` : `table:${itemNumber}`;
-        const legacyTableToken = `table:${itemNumber}`;
-
-        const updated = nextBilled.filter((id) => 
-            id !== roomId && 
-            id !== roomToken && 
-            id !== tableToken && 
-            id !== legacyTableToken && 
-            id !== itemNumber
-        );
-        localStorage.setItem("billedRooms", JSON.stringify(updated));
-        setBilledRooms([...updated]);
-
-        // Clear ALL references to this room/table from kotRooms
-        const itemNum = String(roomToClean?.tableId || roomToClean?.roomNumber || "").trim();
-        const nextKotRooms = readStoredList("kotRooms").filter((id) => 
-            id !== roomId && 
-            id !== tableToken && 
-            id !== legacyTableToken &&
-            id !== itemNum &&
-            !id.endsWith(`:${itemNum}`) // catch table:hotelId:tableNum tokens
-        );
-        localStorage.setItem("kotRooms", JSON.stringify(nextKotRooms));
-        setKotRooms(nextKotRooms);
-
-        const rawBilledItems = localStorage.getItem("billedItems") || "{}";
-        let parsedBilledItems: Record<string, boolean> = {};
-        try {
-            parsedBilledItems = JSON.parse(rawBilledItems) || {};
-        } catch {
-            parsedBilledItems = {};
-        }
-        delete parsedBilledItems[roomId];
-        delete parsedBilledItems[itemNumber];
-        delete parsedBilledItems[roomToken];
-        delete parsedBilledItems[tableToken];
-        delete parsedBilledItems[legacyTableToken];
-        localStorage.setItem("billedItems", JSON.stringify(parsedBilledItems));
-        setBilledItems({ ...parsedBilledItems });
-
-        if (!roomToClean?.isTable) {
-            clearRestaurantKOTsForRoom(roomId);
-        }
-
-        // Optimistic UI: Mark as FREE immediately
-        setRoomStatuses(prev => ({ ...prev, [roomId]: 'FREE' }));
-
-        // Mark as cleaned in localStorage (used by POS to clear stale drafts)
-        // We use a map with timestamps to correctly identify "new" orders vs "old" ones
-        const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms_v2") || "{}";
-        let cleanedMap: Record<string, number> = {};
-        try {
-            cleanedMap = JSON.parse(cleanedRaw);
-        } catch {
-            cleanedMap = {};
-        }
-        
-        const now = Date.now();
-        cleanedMap[roomId] = now;
-        if (roomToClean?.isTable) {
-            cleanedMap[tableToken] = now;
-        }
-        
-        localStorage.setItem("restaurant_cleaned_rooms_v2", JSON.stringify(cleanedMap));
-
-        window.dispatchEvent(new CustomEvent("restaurant:kots-updated", {
-            detail: {
-                roomId: roomToClean?.isTable ? undefined : roomId,
-                roomNumber: roomToClean?.isTable ? "" : String(roomToClean?.roomNumber || ""),
-                tableNumber: roomToClean?.isTable ? itemNumber : undefined,
-            }
-        }));
-        window.dispatchEvent(new CustomEvent("restaurant:billed-rooms-updated"));
-        
-        // Final fallback: also dispatch optimistic FREE to ensure color turns blue instantly
-        window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
-            detail: { roomId: roomId, status: 'FREE' } 
-        }));
-        setShowCleanConfirm(false);
-        setRoomToClean(null);
     };
 
     const handleCancelCleaned = () => {
@@ -749,11 +487,9 @@ export function RestaurantRoomSelector() {
         const closeContextMenu = () => {
             setContextMenu(null);
         };
-
         if (contextMenu) {
             window.addEventListener("click", closeContextMenu);
         }
-
         return () => {
             window.removeEventListener("click", closeContextMenu);
         };
@@ -779,7 +515,6 @@ export function RestaurantRoomSelector() {
     return (
         <AppLayout title="Room Selection">
             <div className="h-full flex flex-col bg-slate-50">
-
                 {/* Header */}
                 <div className="bg-white border-b border-slate-200 p-4 shrink-0 flex items-center justify-between">
                     <div className="flex z-[50] items-center justify-between w-full max-w-7xl mx-auto px-6">
@@ -795,7 +530,6 @@ export function RestaurantRoomSelector() {
                             </div>
                         </div>
 
-                        {/* Multi-Hotel Selection Dropdown + Show All Rooms toggle */}
                         <div className="flex items-center gap-2">
                             {["admin", "super_admin", "hotel_manager"].includes(String(user?.role || "").toLowerCase()) && (
                                 <div className="flex items-center gap-2 mr-4 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
@@ -812,9 +546,10 @@ export function RestaurantRoomSelector() {
 
                             <button
                                 onClick={handleRefresh}
+                                disabled={isRefreshing}
                                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 text-sm rounded-xl font-medium hover:border-[#C6A75E] transition-colors focus:outline-none focus:ring-2 focus:ring-[#C6A75E]/20"
                             >
-                                <RefreshCw className="w-4 h-4" />
+                                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                                 Refresh
                             </button>
 
@@ -826,7 +561,6 @@ export function RestaurantRoomSelector() {
                                         className="appearance-none pl-4 pr-10 py-2.5 bg-white border border-slate-200 text-slate-700 text-sm rounded-xl font-medium cursor-pointer hover:border-[#C6A75E] transition-colors focus:outline-none focus:ring-2 focus:ring-[#C6A75E]/20"
                                     >
                                         {!isRestaurantAdmin && isBossAdmin && <option value="">All Hotels (Consolidated)</option>}
-                                        {(!isBossAdmin && !systemSettings?.enableRestaurantMultiHotel) && <option value="" disabled>Select Hotel</option>}
                                         {availableHotels.map((hotel: Hotel) => (
                                             <option key={hotel.id} value={hotel.id}>{hotel.name}</option>
                                         ))}
@@ -838,24 +572,12 @@ export function RestaurantRoomSelector() {
                     </div>
                 </div>
 
-                {/* Content */}
                 <div className="flex-1 overflow-y-auto p-6">
                     <div className="max-w-7xl mx-auto">
-
                         {isRoomsLoading && filteredRooms.length === 0 ? (
-                            <div className="space-y-8">
-                                <section>
-                                    <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-4 h-4 w-24 bg-slate-100 rounded" />
-                                    <SkeletonGrid count={5} />
-                                </section>
-                                <section>
-                                    <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-4 h-4 w-24 bg-slate-100 rounded" />
-                                    <SkeletonGrid count={10} />
-                                </section>
-                            </div>
+                            <SkeletonGrid />
                         ) : (
                             <div className="space-y-8">
-                                {/* Tables Section */}
                                 {tableHotelGroups.length > 0 && (
                                     <section>
                                         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-4">Tables</h2>
@@ -876,29 +598,12 @@ export function RestaurantRoomSelector() {
                                                             isTable: true,
                                                             hotelId: hotelGroup.hotelId,
                                                         };
-
-                                                        const hasOpenKOT = allKOTs.some(k =>
-                                                            String(k.order?.tableNumber) === String(t.name) &&
-                                                            String(k.hotelId) === String(hotelGroup.hotelId) &&
-                                                            k.status === 'OPEN'
-                                                        );
-                                                        const polledStatus = roomStatuses[table.id] || roomStatuses[table.tableId];
-
-                                                        let finalBg = "#3B82F6"; // Default Blue
-                                                        let finalText = "#ffffff";
-
-                                                        // Unified status: backend polledStatus takes priority, then local state
-                                                        const cardStatus = getCardStatus(table, polledStatus);
-                                                        if (cardStatus === 'ACTIVE_KOT') {
-                                                            finalBg = "#EF4444"; // Red
-                                                            finalText = "#ffffff";
-                                                        } else if (cardStatus === 'BILLED') {
-                                                            finalBg = "#F59E0B"; // Yellow
-                                                            finalText = "#ffffff";
-                                                        } else {
-                                                            finalBg = "#3B82F6"; // Blue
-                                                            finalText = "#ffffff";
-                                                        }
+                                                        const cardStatus = getCardStatus(table);
+                                                        const styles = cardStatus === 'ACTIVE_KOT' 
+                                                            ? { bg: '#EF4444', text: '#ffffff' } 
+                                                            : cardStatus === 'BILLED' 
+                                                            ? { bg: '#F59E0B', text: '#ffffff' } 
+                                                            : { bg: '#3B82F6', text: '#ffffff' };
 
                                                         return (
                                                             <button
@@ -906,7 +611,7 @@ export function RestaurantRoomSelector() {
                                                                 onClick={() => handleRoomCardClick(table)}
                                                                 onDoubleClick={() => handleRoomCardDoubleClick(table)}
                                                                 onContextMenu={(e) => handleContextMenu(e, table)}
-                                                                style={{ backgroundColor: finalBg, color: finalText }}
+                                                                style={{ backgroundColor: styles.bg, color: styles.text }}
                                                                 className="p-5 rounded-xl border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col gap-3 relative overflow-hidden"
                                                             >
                                                                 <p className="text-2xl font-bold">Table {table.roomNumber}</p>
@@ -922,7 +627,6 @@ export function RestaurantRoomSelector() {
                                     </section>
                                 )}
 
-                                {/* Rooms Section */}
                                 <section>
                                     <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-4">Rooms</h2>
                                     {roomGroups.map((group) => (
@@ -935,28 +639,12 @@ export function RestaurantRoomSelector() {
                                             )}
                                             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                                                 {group.rooms.map((room: any) => {
-                                                    const hasOpenKOT = allKOTs.some(k =>
-                                                        (String(k.order?.roomId) === String(room.id) || String(k.order?.roomNumber) === String(room.roomNumber)) &&
-                                                        String(k.hotelId) === String(group.hotelId) &&
-                                                        k.status === 'OPEN'
-                                                    );
-                                                    const polledStatus = roomStatuses[room.id] || roomStatuses[`room:${room.roomNumber}`];
-
-                                                    let finalBg = "#3B82F6"; // Default Blue
-                                                    let finalText = "#ffffff";
-
-                                                    // Unified status: backend polledStatus takes priority, then local state
-                                                    const cardStatus = getCardStatus(room, polledStatus);
-                                                    if (cardStatus === 'ACTIVE_KOT') {
-                                                        finalBg = "#EF4444"; // Red
-                                                        finalText = "#ffffff";
-                                                    } else if (cardStatus === 'BILLED') {
-                                                        finalBg = "#F59E0B"; // Yellow
-                                                        finalText = "#ffffff";
-                                                    } else {
-                                                        finalBg = "#3B82F6"; // Blue
-                                                        finalText = "#ffffff";
-                                                    }
+                                                    const cardStatus = getCardStatus(room);
+                                                    const styles = cardStatus === 'ACTIVE_KOT' 
+                                                        ? { bg: '#EF4444', text: '#ffffff' } 
+                                                        : cardStatus === 'BILLED' 
+                                                        ? { bg: '#F59E0B', text: '#ffffff' } 
+                                                        : { bg: '#3B82F6', text: '#ffffff' };
 
                                                     return (
                                                         <button
@@ -964,7 +652,7 @@ export function RestaurantRoomSelector() {
                                                             onClick={() => handleRoomCardClick(room)}
                                                             onDoubleClick={() => handleRoomCardDoubleClick(room)}
                                                             onContextMenu={(e) => handleContextMenu(e, room)}
-                                                            style={{ backgroundColor: finalBg, color: finalText }}
+                                                            style={{ backgroundColor: styles.bg, color: styles.text }}
                                                             className="p-5 rounded-xl border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col gap-3 relative overflow-hidden"
                                                         >
                                                             <p className="text-2xl font-bold">Room {room.roomNumber}</p>
@@ -979,11 +667,6 @@ export function RestaurantRoomSelector() {
                                             </div>
                                         </div>
                                     ))}
-                                    {roomGroups.length === 0 && !isRoomsLoading && (
-                                        <div className="py-12 bg-white rounded-xl border border-dashed border-slate-200 text-center">
-                                            <p className="text-slate-400 font-medium">No checked-in rooms found.</p>
-                                        </div>
-                                    )}
                                 </section>
                             </div>
                         )}
@@ -991,7 +674,6 @@ export function RestaurantRoomSelector() {
                 </div>
             </div>
 
-            {/* Context Menu */}
             {contextMenu && (
                 <div
                     className="fixed z-[120] w-52 bg-white border border-slate-200 rounded-lg shadow-xl py-1"
@@ -1033,7 +715,6 @@ export function RestaurantRoomSelector() {
                 </div>
             )}
 
-            {/* Clear Confirm Modal */}
             {showCleanConfirm && roomToClean && (
                 <div className="fixed inset-0 z-[100] bg-slate-900/50 flex items-center justify-center p-4">
                     <div className="w-full max-w-md bg-white rounded-xl shadow-2xl overflow-hidden">

@@ -1079,7 +1079,12 @@ export function RestaurantPOS() {
           window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
             detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' } 
           }));
+          // Added: trigger room card refresh so it turns RED immediately
+          window.dispatchEvent(new CustomEvent('kot-created', {
+            detail: { roomId: targetRoomId, hotelId: selectedHotelId }
+          }));
         }
+
       } else {
         toast.success(`KOT ${finalKot.kotNumber} printed!`);
       }

@@ -100,6 +100,7 @@ export interface Room {
   typeId: string;
   roomType?: { id: string; name: string; basePrice: number; taxRate: number };
   status: "vacant" | "occupied" | "cleaning" | "maintenance";
+  restaurantStatus: "vacant" | "kot_open" | "bill_generated";
   basePrice: number | string;
   taxRate: number | string;
   maxOccupancy: number;
@@ -1107,11 +1108,13 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     } else if (updates.status === "checked_out") {
       const targetBooking = bookings.find((b) => b.id === id);
       const targetRoomId = targetBooking?.roomId;
-      const res = await api.put(`/bookings/${id}/check-out`, { 
+      const checkoutPayload = { 
         finalPayment: (updates as any).finalPayment,
         paymentMode: (updates as any).paymentMode,
         paymentMethod: (updates as any).paymentMethod
-      });
+      };
+      console.log("PMSContext.tsx updateBooking check-out payload:", checkoutPayload);
+      const res = await api.put(`/bookings/${id}/check-out`, checkoutPayload);
       setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...res.data.booking } : b)));
       if (targetRoomId) {
         setRooms((prev) =>
@@ -1485,9 +1488,78 @@ export function PMSProvider({ children }: { children: ReactNode }) {
 
   const generateKOTAndInvoice = async (id: string, hotelId?: string) => {
     const config = hotelId ? { headers: { 'X-Hotel-ID': hotelId } } : {};
-    const res = await api.post(`/restaurant/orders/${id}/kot`, {}, config);
-    await refreshRestaurantKOTs(); // Fixed: performance — use targeted refresh instead of fetchAll(true)
-    return res.data.data;
+    const url = `/restaurant/orders/${id}/kot`;
+
+    try {
+      // Try the dedicated KOT endpoint first (available when VPS is up-to-date)
+      const res = await api.post(url, hotelId ? { hotelId } : {}, config);
+      await refreshRestaurantKOTs(undefined, hotelId);
+      window.dispatchEvent(new CustomEvent('restaurant:kots-updated'));
+      return res.data.data;
+    } catch (err: any) {
+      // Fallback for VPS environments where the /kot route is not yet deployed (404)
+      if (err?.response?.status !== 404) throw err;
+
+      console.warn('[generateKOTAndInvoice] /kot route not on VPS — using fallback');
+
+      // Step 1: mark order as kot_printed using the existing PATCH endpoint
+      // The response contains the full order with items — use it directly
+      let fallbackOrder: any = null;
+      try {
+        const patchRes = await api.patch(
+          `/restaurant/orders/${id}/status`,
+          { status: 'kot_printed', hotelId },
+          config
+        );
+        fallbackOrder = patchRes.data?.data;
+      } catch {/* non-blocking, order may already be kot_printed */}
+
+      // If PATCH didn't return the order, fetch it from the orders list
+      if (!fallbackOrder) {
+        const orderRes = await api.get(`/restaurant/orders`, {
+          params: { hotelId: hotelId ?? 'all' },
+          ...config,
+        });
+        const orders: any[] = orderRes.data?.data || [];
+        fallbackOrder = orders.find((o: any) => o.id === id);
+      }
+
+      const order = fallbackOrder;
+
+
+      // Step 3: build a synthetic KOT object with all fields the print flow needs
+      const now = new Date().toISOString();
+      const dateStr = now.slice(0, 10).replace(/-/g, '');
+      const syntheticKot = {
+        id: `fallback-${id}`,
+        kotNumber: `KOT-${dateStr}-LCAL`,
+        status: 'OPEN',
+        printedAt: now,
+        createdAt: now,
+        hotelId,
+        orderId: id,
+        items: (order?.orderItems || []).map((item: any) => ({
+          menuItemId: item.menuItemId,
+          itemName: item.menuItem?.itemName || item.itemName || 'Item',
+          quantity: item.quantity,
+          price: item.price,
+        })),
+        order: {
+          id,
+          roomId: order?.roomId,
+          tableNumber: order?.tableNumber,
+          stewardName: order?.stewardName,
+          guestName: order?.guestName,
+          orderItems: order?.orderItems || [],
+          room: order?.room,
+        },
+      };
+
+      window.dispatchEvent(new CustomEvent('restaurant:kots-updated'));
+      window.dispatchEvent(new CustomEvent('kot-created', { detail: { hotelId } }));
+
+      return { kot: syntheticKot, invoice: null };
+    }
   };
 
   const payRestaurantInvoice = async (id: string, paymentMethod: string) => {

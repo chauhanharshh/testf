@@ -29,6 +29,13 @@ const getPaymentColumns = (invoice: any) => {
     );
 
     if (
+        method === "cash" ||
+        method === ""
+    ) {
+        return { cash: amount, bank: 0, coCr: 0 };
+    }
+
+    if (
         method.includes("upi") ||
         method.includes("bank") ||
         method.includes("card") ||
@@ -42,17 +49,8 @@ const getPaymentColumns = (invoice: any) => {
         return { cash: 0, bank: amount, coCr: 0 };
     }
 
-    if (
-        method.includes("credit") ||
-        method.includes("company") ||
-        method.includes("corporate") ||
-        method.includes("co.cr")
-    ) {
-        return { cash: 0, bank: 0, coCr: amount };
-    }
-
-    // Fixed: everything else (cash, empty, null, unknown) → Cash
-    return { cash: amount, bank: 0, coCr: 0 };
+    // Default to CoCr for credit/company or any other non-cash/non-bank methods
+    return { cash: 0, bank: 0, coCr: amount };
 };
 
 export function RoomGstReport() {
