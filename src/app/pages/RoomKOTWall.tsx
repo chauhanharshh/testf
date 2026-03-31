@@ -167,17 +167,26 @@ export function RoomKOTWall() {
         const kotNo = String(kot.kotNumber || "").toLowerCase();
         const tableNo = String(kot.order?.tableNumber || "").toLowerCase();
         const roomNo = String(kot.order?.room?.roomNumber || "").toLowerCase();
+        const kotRoomId = String(kot.order?.roomId || "").toLowerCase();
 
         if (searchMode === "serial") {
           return normalizedSerialOrTable ? kotNo.includes(normalizedSerialOrTable) : true;
         }
 
+        // Improved matching: check roomNumber, roomId, and tableNumber with fallback
         const tableOrRoomMatch = normalizedSerialOrTable
-          ? isTableSource
-            ? tableNo.includes(normalizedSerialOrTable)
-            : tableNo.includes(normalizedSerialOrTable) || roomNo.includes(normalizedSerialOrTable)
+          ? (
+              tableNo.includes(normalizedSerialOrTable) || 
+              roomNo.includes(normalizedSerialOrTable) ||
+              kotRoomId.includes(normalizedSerialOrTable) ||
+              // Check for table token match: table:hotelId:tableNo
+              (isTableSource && normalizedSerialOrTable.includes(tableNo) && tableNo.length > 0)
+            )
           : false;
-        const roomFieldMatch = normalizedRoom ? roomNo.includes(normalizedRoom) : false;
+          
+        const roomFieldMatch = normalizedRoom 
+          ? (roomNo.includes(normalizedRoom) || kotRoomId.includes(normalizedRoom)) 
+          : false;
 
         if (!normalizedSerialOrTable && !normalizedRoom) return true;
         return tableOrRoomMatch || roomFieldMatch;

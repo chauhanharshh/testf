@@ -52,6 +52,8 @@ export interface Hotel {
   showInvoiceWatermark?: boolean | null;
   restaurantRoomCardColor?: string | null;
   restaurantRoomCardTextColor?: string | null;
+  restaurantGstEnabled?: boolean;
+  restaurantServiceChargeEnabled?: boolean;
 }
 
 export interface SystemSettings {
@@ -617,6 +619,9 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   const [liabilities, setLiabilities] = useState<Liability[]>([]);
   const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
 
+  // Removed auto-select for specific hotel "Suvidha Deluxe"
+  // This ensures that "All Hotels" selection is respected throughout the app.
+
   // Fetch system settings (theme) only after authentication
   useEffect(() => {
     if (!user || !token) return;
@@ -635,7 +640,9 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   }, [user, token]);
 
   const fetchAll = useCallback(async (silent = false) => {
+    // Phase 1 Fix: Guard against missing token during early mount/race conditions
     if (!user || !token) return;
+
     if (!silent) setIsLoading(true);
     if (!silent) setError(null);
     try {
@@ -681,8 +688,13 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         const hotelIds: string[] = fetchedHotels.map((h: Hotel) => h.id);
         if (hotelIds.length === 0) return [];
 
+        // Phase 2 Fix: Inject token directly as fallback for parallel calls
+        const requestConfig = {
+          headers: { Authorization: `Bearer ${token}` }
+        };
+
         const settled = await Promise.allSettled(
-          hotelIds.map((id: string) => api.get(`${endpoint}?hotelId=${id}`))
+          hotelIds.map((id: string) => api.get(`${endpoint}?hotelId=${id}`, requestConfig))
         );
 
         const merged = settled
@@ -732,7 +744,11 @@ export function PMSProvider({ children }: { children: ReactNode }) {
           aggregateByHotel(`/room-blocks`),
           aggregateByHotel(`/petty-cash`),
           aggregateByHotel(`/liabilities`),
-          Promise.allSettled(fetchedHotels.map((h: Hotel) => api.get(`/hotels/${h.id}/stats`))),
+          Promise.allSettled(
+            fetchedHotels.map((h: Hotel) => 
+               api.get(`/hotels/${h.id}/stats`, { headers: { Authorization: `Bearer ${token}` } })
+            )
+          ),
         ]);
 
         setAppUsers(Array.isArray(users) ? users : []);
@@ -783,6 +799,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
           todayCheckIns,
         });
       } else {
+        const config = { headers: { Authorization: `Bearer ${token}` } };
         const [
           usersRes,
           roomsRes,
@@ -804,25 +821,25 @@ export function PMSProvider({ children }: { children: ReactNode }) {
           liabilitiesRes,
           statsRes,
         ] = await Promise.allSettled([
-          api.get(`/users${consolidatedQp}`),
-          api.get(`/rooms${consolidatedQp}`),
-          api.get(`/bookings${consolidatedQp}`),
-          api.get(`/bills${consolidatedQp}`),
-          api.get(`/invoices${consolidatedQp}`),
-          api.get(`/expenses${consolidatedQp}`),
-          api.get(`/advances${consolidatedQp}`),
-          api.get(`/misc-charges${consolidatedQp}`),
-          api.get(`/vouchers${consolidatedQp}`),
-          api.get(`/restaurant/categories${consolidatedQp}`),
-          api.get(`/restaurant/menu${consolidatedQp}`),
-          api.get(`/restaurant/orders${consolidatedQp}`),
-          api.get(`/restaurant/tables${consolidatedQp}`),
-          api.get(`/companies${consolidatedQp}`),
+          api.get(`/users${consolidatedQp}`, config),
+          api.get(`/rooms${consolidatedQp}`, config),
+          api.get(`/bookings${consolidatedQp}`, config),
+          api.get(`/bills${consolidatedQp}`, config),
+          api.get(`/invoices${consolidatedQp}`, config),
+          api.get(`/expenses${consolidatedQp}`, config),
+          api.get(`/advances${consolidatedQp}`, config),
+          api.get(`/misc-charges${consolidatedQp}`, config),
+          api.get(`/vouchers${consolidatedQp}`, config),
+          api.get(`/restaurant/categories${consolidatedQp}`, config),
+          api.get(`/restaurant/menu${consolidatedQp}`, config),
+          api.get(`/restaurant/orders${consolidatedQp}`, config),
+          api.get(`/restaurant/tables${consolidatedQp}`, config),
+          api.get(`/companies${consolidatedQp}`, config),
           Promise.resolve({ data: { data: [] } }),
-          api.get(`/room-blocks${consolidatedQp}`),
-          api.get(`/petty-cash${consolidatedQp}`),
-          api.get(`/liabilities${consolidatedQp}`),
-          api.get(`/hotels${currentHotelId ? `/${currentHotelId}` : ""}/stats`),
+          api.get(`/room-blocks${consolidatedQp}`, config),
+          api.get(`/petty-cash${consolidatedQp}`, config),
+          api.get(`/liabilities${consolidatedQp}`, config),
+          api.get(`/hotels${currentHotelId ? `/${currentHotelId}` : ""}/stats`, config),
         ]);
 
 
@@ -1180,12 +1197,20 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     const res = await api.post("/advances", adv);
     const newAdvance = res.data.data;
     setAdvances((prev) => [...prev, newAdvance]);
+    
+    // Refresh all data to sync bills and bookings with the new record
+    await fetchAll(true);
+    
     return newAdvance;
   };
 
   const updateAdvance = async (id: string, updates: Partial<AdvancePayment>) => {
     const res = await api.put(`/advances/${id}`, updates);
-    setAdvances((prev) => prev.map((a) => (a.id === id ? res.data.data : a)));
+    const updatedAdvance = res.data.data;
+    setAdvances((prev) => prev.map((a) => (a.id === id ? updatedAdvance : a)));
+    
+    // Refresh all data to sync bills and bookings with the updated record
+    await fetchAll(true);
   };
 
   // ── MISC CHARGES ─────────────────────────────────────────────────

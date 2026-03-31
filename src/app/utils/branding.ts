@@ -13,7 +13,7 @@ export function resolveBrandName(hotel?: { brandName?: string | null } | null): 
 
 export function resolveLogoUrl(logoUrl?: string | null): string {
   const logo = logoUrl?.trim();
-  
+
   // Base origin of the current frontend
   const frontendOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -36,7 +36,7 @@ export function resolveLogoUrl(logoUrl?: string | null): string {
   if (logo.startsWith('/uploads') || logo.includes('uploads/')) {
     // Clean the logo path to start with /uploads
     const cleanPath = logo.startsWith('/') ? logo : `/${logo}`;
-    
+
     // Try to get origin from API_BASE_URL
     let base = "";
     try {
@@ -55,7 +55,7 @@ export function resolveLogoUrl(logoUrl?: string | null): string {
     // and that it's absolute
     const finalBase = base.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
     const absoluteBase = finalBase.startsWith('http') ? finalBase : frontendOrigin;
-    
+
     return `${absoluteBase}${cleanPath}`;
   }
 
@@ -79,34 +79,34 @@ export function handleLogoImageError(event: { currentTarget: HTMLImageElement })
 
   if (stage === 'primary') {
     // 1. Try local dev fallback IF we are on localhost
-    if (typeof window !== 'undefined' && 
-        window.location.hostname === 'localhost' && 
-        !currentSrc.includes('localhost:5000') &&
-        (currentSrc.includes('/uploads/') || currentSrc.includes('uploads/'))) {
-      
+    if (typeof window !== 'undefined' &&
+      window.location.hostname === 'localhost' &&
+      !currentSrc.includes('localhost:5000') &&
+      (currentSrc.includes('/uploads/') || currentSrc.includes('uploads/'))) {
+
       try {
         const url = new URL(currentSrc);
         const localSrc = `http://localhost:5000${url.pathname}${url.search}`;
         img.dataset.logoFallbackStage = 'dev-local';
         img.src = localSrc;
         return;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // 2. If not on localhost or local fallback failed, try production fallback
     // Old Render URL: https://pms-backend-1j4y.onrender.com
-    // New VPS URL: http://148.230.97.88
+    // New VPS URL: http://187.127.141.56
     // Updated: API URL changed from Render to VPS
     if (!currentSrc.includes('148.230.97.88')) {
       try {
         const url = new URL(currentSrc);
-        const prodSrc = `http://148.230.97.88${url.pathname}${url.search}`;
+        const prodSrc = `http://187.127.141.56${url.pathname}${url.search}`;
         img.dataset.logoFallbackStage = 'prod-fallback';
         img.src = prodSrc;
         return;
-      } catch (e) {}
+      } catch (e) { }
     }
-    
+
     // 3. Fallback to default asset
     img.dataset.logoFallbackStage = 'secondary';
     img.src = DEFAULT_LOGO_URL;
@@ -116,18 +116,18 @@ export function handleLogoImageError(event: { currentTarget: HTMLImageElement })
   if (stage === 'dev-local' || stage === 'prod-fallback') {
     // If local/prod fallback failed, try production if not tried, else default
     // Old Render URL: https://pms-backend-1j4y.onrender.com
-    // New VPS URL: http://148.230.97.88
+    // New VPS URL: http://187.127.141.56
     // Updated: API URL changed from Render to VPS
     if (stage === 'dev-local' && !currentSrc.includes('148.230.97.88')) {
       try {
         const url = new URL(currentSrc);
-        const prodSrc = `http://148.230.97.88${url.pathname}${url.search}`;
+        const prodSrc = `http://187.127.141.56${url.pathname}${url.search}`;
         img.dataset.logoFallbackStage = 'prod-fallback';
         img.src = prodSrc;
         return;
-      } catch (e) {}
+      } catch (e) { }
     }
-    
+
     img.dataset.logoFallbackStage = 'secondary';
     img.src = DEFAULT_LOGO_URL;
     return;

@@ -28,6 +28,8 @@ export function Settings() {
     invoiceHotelNameColor: currentHotel?.invoiceHotelNameColor || "#000000",
     invoiceHeaderColor: currentHotel?.invoiceHeaderColor || "#000000",
     showInvoiceWatermark: currentHotel?.showInvoiceWatermark ?? true,
+    restaurantGstEnabled: currentHotel?.restaurantGstEnabled ?? false,
+    restaurantServiceChargeEnabled: currentHotel?.restaurantServiceChargeEnabled ?? false,
   });
   const [saving, setSaving] = useState(false);
   const [showFinancialSummary, setShowFinancialSummary] = useState<boolean>(() => {
@@ -99,6 +101,8 @@ export function Settings() {
         invoiceHotelNameColor: settings.invoiceHotelNameColor,
         invoiceHeaderColor: settings.invoiceHeaderColor,
         showInvoiceWatermark: settings.showInvoiceWatermark,
+        restaurantGstEnabled: settings.restaurantGstEnabled,
+        restaurantServiceChargeEnabled: settings.restaurantServiceChargeEnabled,
       };
       
       await api.put(`/hotels/${currentHotelId}`, payload);
@@ -419,6 +423,50 @@ export function Settings() {
                     />
                   </button>
                 </div>
+
+                {restaurantEnabled && (
+                  <>
+                    <div className="flex items-center justify-between p-4 bg-white rounded-xl border border-[#E8DCC8] animate-in fade-in slide-in-from-top-1 duration-300">
+                      <div>
+                        <p className="font-semibold text-gray-800 text-sm">Turn on Restaurant GST (5%)</p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Apply 5% GST to all restaurant invoices and show GST number
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`relative w-14 h-7 rounded-full cursor-pointer transition-all duration-300 ease-in-out ${settings.restaurantGstEnabled ? "bg-[#B8860B]" : "bg-gray-300"}`}
+                        onClick={() => setSettings(prev => ({ ...prev, restaurantGstEnabled: !prev.restaurantGstEnabled }))}
+                        aria-label="Toggle restaurant GST"
+                        style={{ boxShadow: settings.restaurantGstEnabled ? "0 0 8px rgba(184, 134, 11, 0.5)" : "none" }}
+                      >
+                        <div
+                          className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${settings.restaurantGstEnabled ? "translate-x-7" : "translate-x-1"}`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 bg-white rounded-xl border border-[#E8DCC8] animate-in fade-in slide-in-from-top-1 duration-300">
+                      <div>
+                        <p className="font-semibold text-gray-800 text-sm">Turn on Service Charge (10%)</p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Impose a 10% service charge on all restaurant invoices
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`relative w-14 h-7 rounded-full cursor-pointer transition-all duration-300 ease-in-out ${settings.restaurantServiceChargeEnabled ? "bg-[#B8860B]" : "bg-gray-300"}`}
+                        onClick={() => setSettings(prev => ({ ...prev, restaurantServiceChargeEnabled: !prev.restaurantServiceChargeEnabled }))}
+                        aria-label="Toggle service charge"
+                        style={{ boxShadow: settings.restaurantServiceChargeEnabled ? "0 0 8px rgba(184, 134, 11, 0.5)" : "none" }}
+                      >
+                        <div
+                          className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${settings.restaurantServiceChargeEnabled ? "translate-x-7" : "translate-x-1"}`}
+                        />
+                      </button>
+                    </div>
+                  </>
+                )}
 
                 <div className="flex items-center justify-between p-4 bg-white rounded-xl border border-[#E8DCC8]">
                   <div>

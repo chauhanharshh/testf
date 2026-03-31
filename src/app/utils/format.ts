@@ -17,6 +17,26 @@ export function formatDate(date: string | Date): string {
     });
 }
 
+export function formatDateTime(date: string | Date | null | undefined): string {
+    if (!date) return '-';
+    let d: Date;
+    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        // Force local noon for consistency if only date provided
+        d = new Date(`${date}T12:00:00`);
+    } else {
+        d = new Date(date);
+    }
+    if (Number.isNaN(d.getTime())) return '-';
+    return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+    });
+}
+
 type MaybeRecord = Record<string, any> | null | undefined;
 
 const DAY_MS = 1000 * 60 * 60 * 24;
@@ -65,15 +85,17 @@ export function formatActualCheckInDateTime(
     checkin?: MaybeRecord,
     reservation?: MaybeRecord,
     fallbackDate?: string,
+    fallbackTime?: string,
 ): string {
-    const resolvedCheckIn = getActualCheckInValue(checkin, reservation);
+    const resolvedTime =
+        getActualCheckInValue(checkin, reservation) || fallbackTime;
     const referenceDate =
         fallbackDate ||
         firstNonEmpty(checkin?.checkInDate, reservation?.checkInDate);
 
-    const parsed = parseCheckInDateTime(resolvedCheckIn, referenceDate || undefined);
+    const parsed = parseCheckInDateTime(resolvedTime, referenceDate || undefined);
     if (parsed) {
-        return parsed.toLocaleString('en-IN');
+        return formatDateTime(parsed);
     }
 
     if (referenceDate) {
@@ -86,7 +108,41 @@ export function formatActualCheckInDateTime(
     return '-';
 }
 
-function toDateWithNoonDefault(input: string | Date): Date {
+export function formatCheckOutDateTime(
+    booking?: MaybeRecord,
+    reservation?: MaybeRecord,
+    fallbackDate?: string,
+    fallbackTime?: string,
+): string {
+    const resolvedCheckOutTime = firstNonEmpty(
+        booking?.checkOutTime,
+        reservation?.checkOutTime,
+        fallbackTime,
+        "11:00"
+    );
+    
+    const referenceDate =
+        fallbackDate ||
+        firstNonEmpty(booking?.checkOutDate, reservation?.checkOutDate);
+
+    if (referenceDate) {
+        const datePart = typeof referenceDate === 'string' ? referenceDate.split('T')[0] : new Date(referenceDate).toISOString().split('T')[0];
+        const parsed = parseCheckInDateTime(resolvedCheckOutTime, datePart);
+        if (parsed) {
+            return formatDateTime(parsed);
+        }
+        
+        // Fallback to just the date if time parsing fails
+        const date = new Date(referenceDate);
+        if (!Number.isNaN(date.getTime())) {
+            return formatDateTime(datePart); // This will trigger the noon default in formatDateTime
+        }
+    }
+
+    return '-';
+}
+
+export function toDateWithNoonDefault(input: string | Date): Date {
     if (input instanceof Date) return new Date(input);
 
     const raw = String(input || '').trim();

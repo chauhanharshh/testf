@@ -58,7 +58,44 @@ export function RestaurantPOS() {
   const currentHotelId = user?.hotelId || "";
   const currentUserHotel = hotels.find(h => h.id === currentHotelId);
   const isPosBossMode = currentUserHotel?.posBossMode === true;
-  const isBossAdmin = user?.role === "admin" || isPosBossMode;
+  const isH4U = user?.role === "admin" || user?.role === "super_admin";
+  const isRestaurantAdmin = user?.role === "restaurant_admin";
+  // Restaurant Admin portal requires POS boss-mode behavior always-on (cannot be turned off).
+  const isBossAdmin = isRestaurantAdmin || user?.role === "admin" || user?.role === "super_admin" || isPosBossMode;
+  const adminHasPosBossMode = hotels.some(h => h.posBossMode === true);
+
+  const BOSS_MODE_VIEW_KEY = `pos_boss_mode_view_${user?.id || "anon"}`;
+  const [bossModeViewEnabled, setBossModeViewEnabled] = useState<boolean>(() => {
+    if (isRestaurantAdmin) return true;
+    if (!isH4U) return false;
+    try {
+      return localStorage.getItem(BOSS_MODE_VIEW_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    // Restaurant Admin: always force boss-mode view ON.
+    if (isRestaurantAdmin) {
+      setBossModeViewEnabled(true);
+      return;
+    }
+
+    // Only allow boss-mode view when admin has POS Boss Mode enabled on at least one hotel
+    if (!isH4U || !adminHasPosBossMode) {
+      setBossModeViewEnabled(false);
+    }
+  }, [isH4U, adminHasPosBossMode, isRestaurantAdmin]);
+
+  useEffect(() => {
+    if (!isH4U) return;
+    try {
+      localStorage.setItem(BOSS_MODE_VIEW_KEY, bossModeViewEnabled ? "true" : "false");
+    } catch {
+      // ignore storage errors
+    }
+  }, [isH4U, bossModeViewEnabled, BOSS_MODE_VIEW_KEY]);
 
   // Hotel context logic
   const [searchParams, setSearchParams] = useSearchParams();
@@ -81,6 +118,16 @@ export function RestaurantPOS() {
   };
 
   const [selectedHotelId, setSelectedHotelId] = useState<string>(getInitialHotelId());
+
+  // When boss-mode view is OFF, lock to the user's current hotel (H4U normal behavior)
+  useEffect(() => {
+    if (!isH4U) return;
+    if (bossModeViewEnabled) return;
+    const fixedId = user?.hotelId || hotels[0]?.id || "";
+    if (fixedId && selectedHotelId !== fixedId) {
+      setSelectedHotelId(fixedId);
+    }
+  }, [isH4U, bossModeViewEnabled, user?.hotelId, hotels, selectedHotelId]);
 
   // Fixed: Restaurant Staff now gets all admin hotels (same as Boss Mode)
   const availableHotels = hotels;
@@ -156,7 +203,7 @@ export function RestaurantPOS() {
     () => rooms.filter((r: any) => r.hotelId === selectedHotelId),
     [rooms, selectedHotelId]
   );
-  
+
   // Fixed: use selectedHotelId instead of loggedIn hotelId for stewards
   const stewardsToDisplay = useMemo(() => {
     return stewards.filter((s: any) => s.hotelId === selectedHotelId);
@@ -198,12 +245,12 @@ export function RestaurantPOS() {
     // Clear stale rooms immediately so dropdown shows "Select Room" for new hotel
     setCheckedInRooms([]);
     setAllHotelsRooms([]);
-    
+
     // Only clear selection if we ARE NOT arriving from an explicit room navigation
     if (!location.state?.roomId && !location.state?.tableNumber) {
-        setRoomId("");
-        setRoomNumber("");
-        setTableNumber("");
+      setRoomId("");
+      setRoomNumber("");
+      setTableNumber("");
     }
 
     console.log('[DEBUG] Fetching checked-in rooms for hotel:', selectedHotelId);
@@ -371,15 +418,15 @@ export function RestaurantPOS() {
         setRoomId(match.id);
         setRoomNumber(match.roomNumber || "");
         setTableNumber(""); // Clear table if room selected
-        
+
         const currentBooking = match.bookings?.find((b: any) => b.status === "checked_in") || checkedInRooms.find(cr => cr.id === match.id)?.bookings?.find((b: any) => b.status === "checked_in");
         setBookingId(currentBooking?.id || "");
         setGuestName(currentBooking?.guest?.name || "");
-        
+
         // Clear from location state to prevent forcing selection on subsequent renders
-        navigate(location.pathname + location.search, { 
-          replace: true, 
-          state: { ...location.state, roomId: undefined } 
+        navigate(location.pathname + location.search, {
+          replace: true,
+          state: { ...location.state, roomId: undefined }
         });
       }
     }
@@ -544,8 +591,10 @@ export function RestaurantPOS() {
 
   const subtotal = cart.reduce((sum, item) => sum + Number(item.itemTotal), 0);
   const totalQty = cart.reduce((sum, item) => sum + Number(item.quantity), 0);
-  const serviceCharge = subtotal * 0.10; // 10% Service Charge
-  const total = subtotal + serviceCharge;
+
+  const gst = activeHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
+  const serviceCharge = activeHotel?.restaurantServiceChargeEnabled ? subtotal * 0.10 : 0;
+  const total = subtotal + gst + serviceCharge;
 
   const formatReceiptDateTime = (value?: string) => {
     const dt = value ? new Date(value) : new Date();
@@ -673,7 +722,7 @@ export function RestaurantPOS() {
 
       const updatedKOT = response.data.data;
       toast.success("KOT updated successfully!");
-      
+
       // Added: Modify KOT flow — show preview of the updated KOT with print option
       const selectedRoom = checkedInRooms.find(r => r.id === roomId);
       const previewData = {
@@ -690,7 +739,15 @@ export function RestaurantPOS() {
 
       setKotToPreview(previewData);
       setShowKOTPreview(true);
-      
+
+      // Optimistic UI Update
+      const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
+      if (targetRoomId) {
+        window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
+          detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' } 
+        }));
+      }
+
       // Note: We don't navigate away yet so the user can see/print the preview.
       // They can navigate away manually after printing.
     } catch (e: any) {
@@ -826,6 +883,41 @@ export function RestaurantPOS() {
         invoice = await generateOrderInvoice(currentId!, selectedHotelId);
         setBillToPreview(invoice);
         toast.success(`Bill ${invoice.invoiceNumber} generated!`);
+        
+        // Finalize Billed Status in localStorage for persistence
+        const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
+        if (targetRoomId) {
+          // 1. Update billedRooms array
+          const rawBilled = localStorage.getItem("billedRooms") || "[]";
+          try {
+            const billedArr = JSON.parse(rawBilled);
+            if (Array.isArray(billedArr) && !billedArr.includes(targetRoomId)) {
+              billedArr.push(targetRoomId);
+              localStorage.setItem("billedRooms", JSON.stringify(billedArr));
+            }
+          } catch (e) {
+            localStorage.setItem("billedRooms", JSON.stringify([targetRoomId]));
+          }
+
+          // 2. Update billedItems map
+          const rawItems = localStorage.getItem("billedItems") || "{}";
+          try {
+            const itemsMap = JSON.parse(rawItems);
+            itemsMap[targetRoomId] = true;
+            localStorage.setItem("billedItems", JSON.stringify(itemsMap));
+          } catch (e) {
+            localStorage.setItem("billedItems", JSON.stringify({ [targetRoomId]: true }));
+          }
+
+          // 3. Notify other components
+          window.dispatchEvent(new CustomEvent('restaurant:billed-rooms-updated'));
+          
+          // 4. Optimistic UI Update for immediate color change
+          window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
+            detail: { roomId: targetRoomId, status: 'BILLED' } 
+          }));
+        }
+
         await refreshAll(true);
       }
 
@@ -855,8 +947,9 @@ export function RestaurantPOS() {
 
   const printThermalBill = (invoice: any) => {
     const thermalSubtotal = Number(invoice?.subtotal ?? subtotal ?? 0);
-    const thermalService = thermalSubtotal * 0.10;
-    const thermalNet = thermalSubtotal + thermalService;
+    const thermalGst = activeHotel?.restaurantGstEnabled ? thermalSubtotal * 0.05 : 0;
+    const thermalService = activeHotel?.restaurantServiceChargeEnabled ? thermalSubtotal * 0.10 : 0;
+    const thermalNet = thermalSubtotal + thermalGst + thermalService;
     const printTableNumber = invoice?.restaurantOrder?.tableNumber || tableNumber || "-";
     const printRoomNumber = invoice?.restaurantOrder?.room?.roomNumber || roomNumber || "";
     const printSteward = invoice?.restaurantOrder?.stewardName || stewardName || user?.fullName || "Staff";
@@ -894,6 +987,7 @@ export function RestaurantPOS() {
             ${addressLines.line2 ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">${addressLines.line2}</div>` : ""}
             ${addressLines.cityState ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">${addressLines.cityState}</div>` : ""}
             <div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">Contact No: ${contactNo}</div>
+            ${activeHotel?.restaurantGstEnabled && activeHotel?.gstNumber ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">GSTIN: ${activeHotel.gstNumber}</div>` : ""}
             <div style="line-height:1.2;">${RECEIPT_DASH}</div>
             <div class="bold" style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">TAX INVOICE</div>
           </div>
@@ -910,6 +1004,7 @@ export function RestaurantPOS() {
           <div class="center">${RECEIPT_DASH}</div>
           <div class="row"><span></span><span>Total Amount : ${thermalSubtotal.toFixed(2)}</span></div>
           <div class="row"><span></span><span>Gross Amount : ${thermalSubtotal.toFixed(2)}</span></div>
+          ${thermalGst > 0 ? `<div class="row"><span></span><span>GST (5%) : ${thermalGst.toFixed(2)}</span></div>` : ""}
           ${thermalService > 0 ? `<div class="row"><span></span><span>S.C(10%) : ${thermalService.toFixed(2)}</span></div>` : ""}
           <div class="center">${RECEIPT_DASH}</div>
           <div class="row bold big"><span></span><span>NET AMOUNT : ${thermalNet.toFixed(2)}</span></div>
@@ -976,6 +1071,14 @@ export function RestaurantPOS() {
           toast.success(`KOT ${finalKot.kotNumber} generated!`);
         } else {
           throw new Error("Failed to generate KOT after order save.");
+        }
+
+        // Optimistic UI Update for Draft saving
+        const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
+        if (targetRoomId) {
+          window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
+            detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' } 
+          }));
         }
       } else {
         toast.success(`KOT ${finalKot.kotNumber} printed!`);
@@ -1160,8 +1263,9 @@ export function RestaurantPOS() {
 
   const printA4Invoice = (invoice: any) => {
     const a4Subtotal = Number(invoice?.subtotal ?? subtotal ?? 0);
-    const a4Service = a4Subtotal * 0.10;
-    const a4Net = a4Subtotal + a4Service;
+    const a4Gst = activeHotel?.restaurantGstEnabled ? a4Subtotal * 0.05 : 0;
+    const a4Service = activeHotel?.restaurantServiceChargeEnabled ? a4Subtotal * 0.10 : 0;
+    const a4Net = a4Subtotal + a4Gst + a4Service;
     const printTableNumber = invoice?.restaurantOrder?.tableNumber || tableNumber || "N/A";
     const printRoomNumber = invoice?.restaurantOrder?.room?.roomNumber || roomNumber || "N/A";
     const printSteward = invoice?.restaurantOrder?.stewardName || stewardName || user?.fullName || "Staff";
@@ -1190,6 +1294,7 @@ export function RestaurantPOS() {
           <h2 style="color: ${(activeHotel as any)?.invoiceHotelNameColor || "#000000"};">${activeHotel?.name || "Restaurant"}</h2>
           <!-- Removed: custom lines from restaurant invoice as requested -->
           <p style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">${activeHotel?.address || ""}</p>
+          ${activeHotel?.restaurantGstEnabled && activeHotel?.gstNumber ? `<p style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};"><strong>GSTIN: ${activeHotel.gstNumber}</strong></p>` : ""}
           <p style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};"><strong>TAX INVOICE</strong></p>
         </div>
     </div>
@@ -1211,7 +1316,8 @@ export function RestaurantPOS() {
     <hr />
     <div class="totals">
         <div class="row"><span>Subtotal</span><span>${formatCurrency(a4Subtotal)}</span></div>
-        <div class="row"><span>S.C(10%)</span><span>${formatCurrency(a4Service)}</span></div>
+        ${a4Gst > 0 ? `<div class="row"><span>GST (5%)</span><span>${formatCurrency(a4Gst)}</span></div>` : ""}
+        ${a4Service > 0 ? `<div class="row"><span>S.C(10%)</span><span>${formatCurrency(a4Service)}</span></div>` : ""}
         <div class="row net"><span>Net Payable</span><span>${formatCurrency(a4Net)}</span></div>
     </div>
     <div class="footer">Thank you for dining with us.</div>
@@ -1245,7 +1351,7 @@ export function RestaurantPOS() {
         <div className="border border-[#9f9f9f] bg-[#f8f5eb] p-3 space-y-3 min-h-full">
           <div className="space-y-0">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-              {(isBossAdmin || systemSettings?.enableRestaurantMultiHotel) && availableHotels.length > 0 && (
+              {!isH4U && !isRestaurantAdmin && (isBossAdmin || systemSettings?.enableRestaurantMultiHotel) && availableHotels.length > 0 && (
                 <div>
                   <label className="block text-[11px] mb-1">Hotel</label>
                   <select
@@ -1265,6 +1371,77 @@ export function RestaurantPOS() {
                   >
                     {availableHotels.map((h) => (
                       <option key={h.id} value={h.id}>{h.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {isH4U && (
+                <div>
+                  <label className="block text-[11px] mb-1">Hotel</label>
+                  <div className="flex items-center gap-2 mb-2">
+                    <input
+                      type="checkbox"
+                      checked={bossModeViewEnabled}
+                      disabled={!adminHasPosBossMode}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setBossModeViewEnabled(next);
+                        try {
+                          window.dispatchEvent(new CustomEvent("pos-boss-mode-view-change", { detail: { enabled: next } }));
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                    />
+                    <span className="text-[12px]">Boss Mode</span>
+                  </div>
+
+                  {bossModeViewEnabled ? (
+                    <div className="flex flex-wrap gap-2">
+                      {availableHotels.map((h) => (
+                        <button
+                          key={h.id}
+                          onClick={() => setSelectedHotelId(h.id)}
+                          className="px-2 py-1 border border-[#8f8f8f] bg-white text-[12px] rounded"
+                          style={{
+                            borderColor: h.id === selectedHotelId ? "#C6A75E" : undefined,
+                            color: h.id === selectedHotelId ? "#C6A75E" : undefined,
+                          }}
+                        >
+                          {h.name}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="w-full h-8 px-2 border border-[#8f8f8f] bg-white flex items-center">
+                      <span className="text-[12px] truncate">
+                        {activeHotel?.name || ""}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isRestaurantAdmin && availableHotels.length > 0 && (
+                <div>
+                  <label className="block text-[11px] mb-1">Hotel</label>
+                  <select
+                    value={selectedHotelId}
+                    onChange={(e) => {
+                      setSelectedHotelId(e.target.value);
+                      setRoomId(null);
+                      setBookingId(null);
+                      setRoomNumber("");
+                      setGuestName("");
+                      setCart([]);
+                    }}
+                    className="w-full h-8 px-2 border border-[#8f8f8f] bg-white text-[12px]"
+                  >
+                    {availableHotels.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.name}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -1567,10 +1744,15 @@ export function RestaurantPOS() {
 
       <div className="border-t border-[#9f9f9f] bg-[#ece7d9] px-4 py-3">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-[12px]">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-1 text-[12px]">
             <div><span className="text-[#555]">Items:</span> <strong>{totalQty}</strong></div>
             <div><span className="text-[#555]">Subtotal:</span> <strong>₹{subtotal.toFixed(2)}</strong></div>
-            <div><span className="text-[#555]">Service:</span> <strong>₹{serviceCharge.toFixed(2)}</strong></div>
+            {activeHotel?.restaurantGstEnabled && (
+              <div><span className="text-[#555]">GST (5%):</span> <strong>₹{gst.toFixed(2)}</strong></div>
+            )}
+            {activeHotel?.restaurantServiceChargeEnabled && (
+              <div><span className="text-[#555]">Service:</span> <strong>₹{serviceCharge.toFixed(2)}</strong></div>
+            )}
             <div><span className="text-[#555]">Discount:</span> <strong>₹{discount.toFixed(2)}</strong></div>
             <div className="md:col-span-2"><span className="text-[#555]">Net Payable:</span> <strong className="text-[14px]">₹{total.toFixed(2)}</strong></div>
           </div>
@@ -1731,25 +1913,25 @@ export function RestaurantPOS() {
                   >
                     {/* Added: center align restaurant invoice heading */}
                     <div style={{ textAlign: "center" }}>
-                        {activeHotel?.logoUrl && (
-                          <div className="flex justify-center mb-2">
-                            <img
-                              src={resolveLogoUrl(activeHotel.logoUrl)}
-                              alt="Logo"
-                              style={{ maxHeight: "50px", width: "auto", objectFit: "contain" }}
-                              className="logo-preview-img"
-                              onError={handleLogoImageError}
-                            />
-                          </div>
-                        )}
-                        <div className="font-bold text-[14px]" style={{ color: (activeHotel as any)?.invoiceHotelNameColor || "#000000" }}>{activeHotel?.name || "HOTEL RESTAURANT"}</div>
-                        {/* Removed: custom lines from restaurant invoice as requested */}
-                        {lines.line1 && <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>{lines.line1}</div>}
-                        {lines.line2 && <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
-                        {lines.cityState && <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>{lines.cityState}</div>}
-                        <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>Contact No: {contactNo}</div>
-                        <div className="">{RECEIPT_DASH}</div>
-                        <div className="font-bold" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
+                      {activeHotel?.logoUrl && (
+                        <div className="flex justify-center mb-2">
+                          <img
+                            src={resolveLogoUrl(activeHotel.logoUrl)}
+                            alt="Logo"
+                            style={{ maxHeight: "50px", width: "auto", objectFit: "contain" }}
+                            className="logo-preview-img"
+                            onError={handleLogoImageError}
+                          />
+                        </div>
+                      )}
+                      <div className="font-bold text-[14px]" style={{ color: (activeHotel as any)?.invoiceHotelNameColor || "#000000" }}>{activeHotel?.name || "HOTEL RESTAURANT"}</div>
+                      {/* Removed: custom lines from restaurant invoice as requested */}
+                      {lines.line1 && <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>{lines.line1}</div>}
+                      {lines.line2 && <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
+                      {lines.cityState && <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>{lines.cityState}</div>}
+                      <div className="" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>Contact No: {contactNo}</div>
+                      <div className="">{RECEIPT_DASH}</div>
+                      <div className="font-bold" style={{ color: (activeHotel as any)?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
                     </div>
                     <div className="text-center">{RECEIPT_DASH}</div>
                     <div>Bill Date : {formatReceiptDateTime(billToPreview?.invoiceDate || billToPreview?.createdAt)}</div>

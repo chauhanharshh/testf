@@ -5,15 +5,15 @@ import axios from 'axios';
 // Falls back to VITE_API_BASE_URL env var or localhost for dev
 // ──────────────────────────────────────────────────────────
 // Old Render URL: https://pms-backend-1j4y.onrender.com
-// New VPS URL: http://148.230.97.88
+// New VPS URL: http://187.127.141.56
 // Updated: API URL changed from Render to VPS
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://148.230.97.88'; // VPS fallback
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://187.127.141.56'; // VPS fallback
 
 export const API_BASE_URL = BASE_URL;
 
 const api = axios.create({
     baseURL: BASE_URL,
-    timeout: 30000,  // 30 second timeout
+    timeout: 60000,  // 60 second timeout for heavy restaurant data
     headers: {
         'Content-Type': 'application/json',
     },
@@ -22,19 +22,22 @@ const api = axios.create({
 
 
 
-// Attach JWT token to every request
+// Attach JWT token to every request — re-read from localStorage for latest value
 api.interceptors.request.use((config) => {
+    // Re-check token on every request to avoid stale closure issues during initial mount
     const token = localStorage.getItem('pms_token');
     if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+        config.headers.Authorization = `Bearer ${token.trim()}`;
     }
+
     // Attach hotel context header for admin switching
     const hotelId = localStorage.getItem('pms_hotel_ctx');
     if (hotelId && !config.headers['X-Hotel-ID']) {
-        // Only set if not already present; allows explicit overrides for cross-hotel POS
         config.headers['X-Hotel-ID'] = hotelId;
     }
     return config;
+}, (error) => {
+    return Promise.reject(error);
 });
 
 // Handle 401 globally (token expired)

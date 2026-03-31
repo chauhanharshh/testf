@@ -241,8 +241,9 @@ export default function RestaurantInvoices() {
     const renderThermalReceipt = (inv: any) => {
         const selectedHotel = hotels.find(h => h.id === inv.hotelId);
         const subtotal = Number(inv.subtotal || 0);
-        const serviceCharge = subtotal * 0.10;
-        const netPayable = subtotal + serviceCharge;
+        const gst = selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
+        const serviceCharge = selectedHotel?.restaurantServiceChargeEnabled ? subtotal * 0.10 : 0;
+        const netPayable = subtotal + gst + serviceCharge;
         const tableNo = getNonEmptyValue(
             inv.restaurantOrder?.tableNumber,
             inv.tableNumber,
@@ -288,6 +289,9 @@ export default function RestaurantInvoices() {
                     {lines.line2 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
                     {lines.cityState && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.cityState}</div>}
                     <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>Contact No: {contactNo}</div>
+                    {selectedHotel?.restaurantGstEnabled && selectedHotel?.gstNumber && (
+                        <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>GSTIN: {selectedHotel.gstNumber}</div>
+                    )}
                     <div className="leading-tight">{RECEIPT_DASH}</div>
                     <div className="font-bold leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
                 </div>
@@ -307,7 +311,8 @@ export default function RestaurantInvoices() {
                 <pre className="m-0 whitespace-pre leading-tight">
 {formatReceiptTotalLine("Total Amount", subtotal)}
 {"\n"}{formatReceiptTotalLine("Gross Amount", subtotal)}
-{serviceCharge > 0 ? `\n${formatReceiptTotalLine("Service(10%)", serviceCharge)}` : ""}
+{gst > 0 ? `\n${formatReceiptTotalLine("GST (5%)", gst)}` : ""}
+{serviceCharge > 0 ? `\n${formatReceiptTotalLine("S.C.(10%)", serviceCharge)}` : ""}
                 </pre>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
                 <div className="text-center font-bold text-[14px] leading-tight">NET AMOUNT : {netPayable.toFixed(2)}</div>
@@ -324,8 +329,9 @@ export default function RestaurantInvoices() {
         const buildThermalReceiptHtml = (inv: any) => {
                 const selectedHotel = hotels.find(h => h.id === inv.hotelId);
                 const subtotal = Number(inv.subtotal || 0);
-                const serviceCharge = subtotal * 0.10;
-                const netPayable = subtotal + serviceCharge;
+                const gst = selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
+                const serviceCharge = selectedHotel?.restaurantServiceChargeEnabled ? subtotal * 0.10 : 0;
+                const netPayable = subtotal + gst + serviceCharge;
                 const tableNo = getNonEmptyValue(
                         inv.restaurantOrder?.tableNumber,
                         inv.tableNumber,
@@ -374,6 +380,7 @@ export default function RestaurantInvoices() {
                             ${lines.line2 ? `<div style="line-height:1.2; color:${selectedHotel?.invoiceHeaderColor || "#000000"};">${lines.line2}</div>` : ""}
                             ${lines.cityState ? `<div style="line-height:1.2; color:${selectedHotel?.invoiceHeaderColor || "#000000"};">${lines.cityState}</div>` : ""}
                             <div style="line-height:1.2; color:${selectedHotel?.invoiceHeaderColor || "#000000"};">Contact No: ${contactNo}</div>
+                            ${selectedHotel?.restaurantGstEnabled && selectedHotel?.gstNumber ? `<div style="line-height:1.2; color:${selectedHotel?.invoiceHeaderColor || "#000000"};">GSTIN: ${selectedHotel.gstNumber}</div>` : ""}
                             <div style="line-height:1.2;">${RECEIPT_DASH}</div>
                             <div class="bold" style="line-height:1.2; color:${selectedHotel?.invoiceHeaderColor || "#000000"};">TAX INVOICE</div>
                         </div>
@@ -390,6 +397,7 @@ ${formatReceiptMetaLine("Steward", steward)}</pre>
                         <div class="center" style="line-height:1.2;">${RECEIPT_DASH}</div>
                         <pre style="line-height:1.2;">${formatReceiptTotalLine("Total Amount", subtotal)}
 ${formatReceiptTotalLine("Gross Amount", subtotal)}
+${gst > 0 ? formatReceiptTotalLine("GST (5%)", gst) : ""}
 ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</pre>
                         <div class="center" style="line-height:1.2;">${RECEIPT_DASH}</div>
                         <div class="center bold big" style="line-height:1.2;">NET AMOUNT : ${netPayable.toFixed(2)}</div>

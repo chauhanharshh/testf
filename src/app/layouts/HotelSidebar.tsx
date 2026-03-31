@@ -32,6 +32,7 @@ import {
   QrCode,
   X,
   LayoutGrid,
+  CheckCircle,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -117,11 +118,6 @@ const HOTEL_SECTIONS: NavSection[] = [
         path: "#scan-qr",
         icon: <QrCode className="w-4 h-4" />,
       },
-      {
-        label: "Day Closing",
-        path: "/hotel/day-closing",
-        icon: <ClipboardList className="w-4 h-4" />,
-      },
     ],
   },
   {
@@ -170,6 +166,11 @@ const HOTEL_SECTIONS: NavSection[] = [
         icon: <Receipt className="w-4 h-4" />,
       },
       {
+        label: "Day Closing",
+        path: "/hotel/restaurant/day-closing",
+        icon: <CheckCircle className="w-4 h-4" />,
+      },
+      {
         label: "Reports",
         path: "/hotel/restaurant/reports?tab=restaurant",
         icon: <BarChart3 className="w-4 h-4" />,
@@ -178,11 +179,6 @@ const HOTEL_SECTIONS: NavSection[] = [
         label: "Expenses",
         path: "/hotel/restaurant/expenses",
         icon: <Wallet className="w-4 h-4" />,
-      },
-      {
-        label: "Day Closing",
-        path: "/hotel/restaurant/day-closing",
-        icon: <ClipboardList className="w-4 h-4" />,
       },
     ],
   },
@@ -286,11 +282,6 @@ const RESTAURANT_STAFF_SECTIONS: NavSection[] = [
         path: "/hotel/restaurant/invoices",
         icon: <Receipt className="w-4 h-4" />,
       },
-      {
-        label: "Day Closing",
-        path: "/hotel/restaurant/day-closing",
-        icon: <ClipboardList className="w-4 h-4" />,
-      },
     ],
   },
 ];
@@ -326,7 +317,7 @@ function writeSidebarState(next: SidebarStoredState) {
 }
 
 export function HotelSidebar({ collapsed, onToggle }: SidebarProps) {
-  const { user, logout, currentHotelId } = useAuth();
+  const { user, logout, currentHotelId, setCurrentHotelId } = useAuth();
   const { hotels, setIsQRScannerOpen } = usePMS();
   const navigate = useNavigate();
   const location = useLocation();
@@ -451,24 +442,66 @@ export function HotelSidebar({ collapsed, onToggle }: SidebarProps) {
           onClick={onToggle}
           className="ml-auto flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-colors no-drag"
           style={{ 
-            color: "#FFFFFF", 
+            color: "var(--accent-color, #C6A75E)",
             WebkitAppRegion: "no-drag",
-            background: "rgba(255,255,255,0.05)" 
           } as any}
-          onMouseEnter={(e) =>
-            (e.currentTarget.style.backgroundColor = "rgba(221, 215, 204,0.15)")
-          }
-          onMouseLeave={(e) =>
-            (e.currentTarget.style.backgroundColor = "rgba(255,255,255,0.05)")
-          }
         >
           {collapsed ? (
             <ChevronRight className="w-5 h-5" />
           ) : (
-            <X className="w-5 h-5" />
+            <ChevronLeft className="w-5 h-5" />
           )}
         </button>
       </div>
+
+      {/* Hotel Selector */}
+      {!collapsed && hotels.length > 1 && (
+        <div
+          className="px-3 py-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+        >
+          <label
+            className="block text-xs mb-1 font-medium"
+            style={{ color: "rgba(255,255,255,0.7)" }}
+          >
+            Active Hotel
+          </label>
+          <div className="relative group">
+            <select
+              value={currentHotelId || "all"}
+              onChange={(e) =>
+                setCurrentHotelId(
+                  e.target.value === "all" ? null : e.target.value,
+                )
+              }
+              className="w-full px-2 py-2 rounded-lg text-xs outline-none appearance-none cursor-pointer transition-all pr-8"
+              style={{
+                background: "rgba(229,225,218,0.05)",
+                border: "1px solid rgba(255,255,255,0.1)",
+                color: "#D6D3CE",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "rgba(198, 167, 94, 0.4)";
+                e.currentTarget.style.background = "rgba(255,255,255,0.08)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)";
+                e.currentTarget.style.background = "rgba(229,225,218,0.05)";
+              }}
+            >
+              <option value="all" style={{ background: "#1a1f35" }}>All Hotels</option>
+              {hotels.map((h) => (
+                <option key={h.id} value={h.id} style={{ background: "#1a1f35" }}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity">
+              <ChevronDown className="w-3.5 h-3.5" style={{ color: "var(--accent-color, #C6A75E)" }} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Navigation */}
       <div

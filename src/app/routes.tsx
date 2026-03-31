@@ -59,12 +59,10 @@ import { MiscCharges } from "./pages/MiscCharges";
 import { PaymentVouchers } from "./pages/PaymentVouchers";
 import { HotelManagement } from "./pages/HotelManagement";
 import { Settings } from "./pages/Settings";
-import { DayClosingPage } from "./pages/DayClosingPage";
 import { StewardManagement } from "./pages/StewardManagement";
 import { ServiceChargeReport } from "./pages/ServiceChargeReport";
-import { RestaurantDayClosingPage } from "./pages/RestaurantDayClosingPage";
 import { ModifyInvoices } from "./pages/ModifyInvoices";
-
+import RestaurantDayClosing from "./pages/RestaurantDayClosing";
 
 // ── GST REPORT PAGES ───────────────────────────────────────────────────────
 import { GstSummaryReport } from "./pages/gst/GstSummaryReport";
@@ -224,7 +222,6 @@ const routes = [
   { path: "/admin/users", Component: UserManagement },
   { path: "/admin/reports", Component: Reports },
   { path: "/admin/settings", Component: Settings },
-  { path: "/admin/day-closing", Component: DayClosingPage },
 
   // Hotel Management (existing)
   { path: "/admin/bills", Component: Bills },
@@ -256,8 +253,9 @@ const routes = [
   { path: "/admin/restaurant/service-charge-report", element: <RestaurantProtectedRoute><ServiceChargeReport /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/admin/restaurant/reports", element: <RestaurantProtectedRoute><Reports /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/admin/restaurant/expenses", element: <RestaurantProtectedRoute><Expenses /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
-  { path: "/admin/restaurant/day-closing", element: <RestaurantProtectedRoute><RestaurantDayClosingPage /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/admin/restaurant/tables", element: <RestaurantProtectedRoute><SuspendedRestaurantTableManagement /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
+  { path: "/admin/restaurant/day-closing", element: <RestaurantProtectedRoute><RestaurantDayClosing /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> }, // Added: Restaurant Day Closing route
+
 
   // GST Reports (Admin)
   { path: "/admin/gst/summary", Component: GstSummaryReport },
@@ -334,13 +332,13 @@ const routes = [
   { path: "/hotel/restaurant/service-charge-report", element: <RestaurantProtectedRoute><ServiceChargeReport /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/hotel/restaurant/reports", element: <RestaurantProtectedRoute><Reports /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/hotel/restaurant/expenses", element: <RestaurantProtectedRoute><Expenses /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
-  { path: "/hotel/restaurant/day-closing", element: <RestaurantProtectedRoute><RestaurantDayClosingPage /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
   { path: "/hotel/restaurant/tables", element: <RestaurantProtectedRoute><SuspendedRestaurantTableManagement /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> },
+  { path: "/hotel/restaurant/day-closing", element: <RestaurantProtectedRoute><RestaurantDayClosing /></RestaurantProtectedRoute>, errorElement: <ErrorBoundary /> }, // Added: Restaurant Day Closing route
+
   { path: "/hotel/rooms", Component: SuspendedRoomManagement },
   { path: "/hotel/bookings", Component: BookingsPage },
   { path: "/hotel/reports", Component: Reports },
   { path: "/hotel/settings", Component: Settings },
-  { path: "/hotel/day-closing", Component: DayClosingPage },
 
   // GST Reports (Hotel)
   { path: "/hotel/gst/summary", Component: GstSummaryReport },

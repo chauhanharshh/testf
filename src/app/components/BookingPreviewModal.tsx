@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Booking, Room, usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency } from "../utils/format";
+import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatDateTime, formatCheckOutDateTime } from "../utils/format";
 import { calculateStayDays, isLateCheckout } from "../utils/stayCalculation";
 import { Printer, X, User, Home, Calendar, Phone, Mail, MapPin, Briefcase, Car, Edit2, Save } from "lucide-react";
 import { resolveBrandName } from "../utils/branding";
@@ -20,29 +20,6 @@ const T = {
 
 function daysBetween(a: string, b: string) {
     return calculateRoomDays(a, b);
-}
-
-function formatDateWithTime(dateStr?: string, timeStr?: string) {
-    if (!dateStr) return "-";
-
-    const d = new Date(dateStr);
-    if (Number.isNaN(d.getTime())) return "-";
-
-    const day = String(d.getUTCDate()).padStart(2, "0");
-    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const year = d.getUTCFullYear();
-    const formattedDate = `${day}/${month}/${year}`;
-
-    if (!timeStr) return formattedDate;
-
-    const [rawHours, rawMinutes] = String(timeStr).split(":");
-    const hours = Number(rawHours);
-    const minutes = Number(rawMinutes);
-    if (Number.isNaN(hours) || Number.isNaN(minutes)) return formattedDate;
-
-    const ampm = hours >= 12 ? "PM" : "AM";
-    const h = hours % 12 || 12;
-    return `${formattedDate}, ${h}:${String(minutes).padStart(2, "0")} ${ampm}`;
 }
 
 export function BookingPreviewModal({
@@ -143,8 +120,8 @@ export function BookingPreviewModal({
         : undefined;
     const displayCompanyName = booking.companyName || booking.company?.name || linkedCompany?.name;
     const displayCompanyGst = booking.companyGst || booking.company?.gstNumber || linkedCompany?.gstNumber;
-    const checkInDisplay = formatDateWithTime(booking.checkInDate, booking.checkInTime);
-    const checkOutDisplay = formatDateWithTime(booking.checkOutDate, booking.checkOutTime);
+    const checkInDisplay = formatActualCheckInDateTime(booking, booking.reservation, booking.checkInDate);
+    const checkOutDisplay = formatCheckOutDateTime(booking, booking.reservation, booking.checkOutDate);
 
     const handlePrint = () => {
         // Basic print setup for this modal content

@@ -5,7 +5,7 @@ import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
 import { HARDCODED_ROOM_TYPES } from "../utils/roomTypes";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatDate } from "../utils/format";
+import { calculateRoomDays, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency, formatDate } from "../utils/format";
 import { Booking } from "../contexts/PMSContext";
 import { BookOpen, Plus, X, Save, Search, Eye, ChevronDown, BedDouble } from "lucide-react";
 import { BookingPreviewModal } from "../components/BookingPreviewModal";
@@ -455,7 +455,7 @@ export function Reservations() {
                         {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)}
                       </td>
                       <td className="px-4 py-3 text-sm">
-                        {formatDate(b.checkOutDate)}
+                        {formatCheckOutDateTime(b)}
                       </td>
                       <td className="px-4 py-3 text-center text-sm">
                         {b.adults}+{b.children}

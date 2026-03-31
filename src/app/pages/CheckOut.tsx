@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
 import api from "../services/api";
-import { calculateRoomDays, formatActualCheckInDateTime } from "../utils/format";
+import { calculateRoomDays, formatActualCheckInDateTime, formatCheckOutDateTime } from "../utils/format";
 import {
   ArrowLeft,
   Search,
@@ -22,7 +22,7 @@ import {
 
 export function CheckOut() {
   const { currentHotelId, isAdmin } = useAuth();
-  const { bookings, updateBooking } = usePMS();
+  const { bookings, updateBooking, addInvoice } = usePMS();
   const navigate = useNavigate();
 
   const [loading] = useState(false);
@@ -87,9 +87,28 @@ export function CheckOut() {
         paymentMethod: paymentMode?.toUpperCase() || "CASH",
       });
 
-      alert(`Check-out successful for Room ${selectedBooking.room?.roomNumber}`);
+      // Automated Invoice Generation
+      try {
+        const billId = selectedBooking.bill?.id || (selectedBooking as any).billId;
+        if (billId) {
+          await addInvoice({
+            billId: billId,
+            guestAddress: (selectedBooking as any).addressLine || (selectedBooking as any).address || "",
+          });
+        }
+      } catch (invErr) {
+        console.error("Auto-invoice generation failed:", invErr);
+        // We don't block the UI if invoice generation fails specifically,
+        // but we'll show the success message for checkout anyway.
+      }
+
+      alert(`Check-out successful for Room ${selectedBooking.room?.roomNumber}. Redirecting to invoice...`);
+      const bookingId = selectedBooking.id;
       setSelectedBooking(null);
       setCheckoutPreview(null);
+      
+      // Redirect to invoices page with bookingId to auto-open the invoice
+      navigate(isAdmin ? `/admin/invoices?bookingId=${bookingId}` : `/hotel/invoices?bookingId=${bookingId}`);
 
     } catch (err: any) {
       console.error("Checkout failed:", err);
@@ -222,7 +241,7 @@ export function CheckOut() {
                               </div>
                               <div className="flex items-center gap-2 text-gray-700">
                                 <LogOut className="w-4 h-4 text-gray-400" />
-                                Expected: <span className="font-medium text-gray-900">{new Date(booking.checkOutDate).toLocaleDateString('en-IN')}</span>
+                                Expected: <span className="font-medium text-gray-900">{formatCheckOutDateTime(booking, booking?.reservation, booking?.checkOutDate)}</span>
                               </div>
                               <div className="text-xs text-gray-500 mt-1">
                                 Stay Duration: {calculateDays(booking.checkInDate, booking.checkOutDate, booking.checkInTime, booking.checkOutTime)} Night(s)

@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency } from "../utils/format";
+import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatCheckOutDateTime } from "../utils/format";
 import { exportToCSV } from "../utils/tableExport";
 import {
   Search,
@@ -119,7 +119,7 @@ export function BookingsPage() {
         Room: b.roomNumber,
         Hotel: hotel?.name || "",
         "Check-In": formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate),
-        "Check-Out": b.checkOutDate || "—",
+        "Check-Out": formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate),
         Amount: b.totalAmount,
         Status: b.status,
       };
@@ -590,7 +590,7 @@ export function BookingsPage() {
                   <div className="px-4 py-3 space-y-1">
                     <div className="text-[11px] font-medium" style={{ color: "#6B7280" }}>
                       <Calendar className="w-3 h-3 inline mr-1 opacity-60" />
-                      {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {b.checkOutDate}
+                      {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)}
                     </div>
                     <div className="text-[11px]" style={{ color: "#6B7280" }}>
                       {nights} nights · {b.adults + b.children} guests
@@ -915,7 +915,9 @@ export function BookingsPage() {
                           <td className="px-4 py-3 text-sm">
                             {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)}
                           </td>
-                          <td className="px-4 py-3 text-sm">{b.checkOutDate}</td>
+                          <td className="px-4 py-3 text-sm">
+                          {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)}
+                        </td>
                           <td className="px-4 py-3 text-sm text-center">
                             {nights}N
                           </td>

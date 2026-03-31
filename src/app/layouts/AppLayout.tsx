@@ -30,20 +30,7 @@ function isRestaurantOnlyRole(role: string) {
 }
 
 function isRestaurantRoute(pathname: string) {
-  const allowedPrefixes = [
-    "/hotel/restaurant/rooms",
-    "/hotel/restaurant/menu",
-    "/hotel/restaurant/stewards",
-    "/hotel/restaurant/service-charge-report",
-    "/hotel/restaurant/pos",
-    "/hotel/restaurant/kots",
-    "/hotel/restaurant/kot-wall",
-    "/hotel/restaurant/invoices",
-    "/hotel/restaurant/day-closing",
-    "/hotel/restaurant/tables",
-  ];
-
-  return allowedPrefixes.some((prefix) => pathname.startsWith(prefix));
+  return pathname.startsWith("/hotel/restaurant") || pathname.startsWith("/admin/restaurant");
 }
 
 function isSuperAdminRole(role: string) {
@@ -57,9 +44,9 @@ export function AppLayout({
   requiredRole = "any",
 }: AppLayoutProps) {
   const { user, loading } = useAuth();
-  const { 
-    isQRScannerOpen, 
-    setIsQRScannerOpen, 
+  const {
+    isQRScannerOpen,
+    setIsQRScannerOpen,
     handleQRScan,
     scannedBooking,
     setScannedBooking
@@ -118,7 +105,7 @@ export function AppLayout({
       return;
     }
 
-    if (isAdminRoute && role !== "admin") {
+    if (isAdminRoute && role !== "admin" && !(role === "restaurant_admin" && isRestaurantRoute(location.pathname))) {
       navigate("/hotel", { replace: true });
       return;
     }
@@ -154,13 +141,13 @@ export function AppLayout({
 
   if (isSuperAdminRole(role) && !isSuperAdminRoute) return null;
   if (isSuperAdminRoute && !isSuperAdminRole(role)) return null;
-  if (isAdminRoute && role !== "admin") return null;
+  if (isAdminRoute && role !== "admin" && !(role === "restaurant_admin" && isRestaurantRoute(location.pathname))) return null;
   if (isHotelRoute && !isHotelRole(role)) return null;
   if (requiredRole === "admin" && role !== "admin") return null;
   if (requiredRole === "hotel" && !isHotelRole(role)) return null;
   if (requiredRole === "superadmin" && !isSuperAdminRole(role)) return null;
 
-  const SidebarComponent: React.ComponentType<{ collapsed: boolean; onToggle: () => void }> = 
+  const SidebarComponent: React.ComponentType<{ collapsed: boolean; onToggle: () => void }> =
     (role === "admin" || role === "restaurant_admin") ? AdminSidebar : HotelSidebar;
 
   return (
@@ -197,16 +184,15 @@ export function AppLayout({
         <>
           {/* Backdrop */}
           {mobileMenuOpen && (
-            <div 
+            <div
               className="fixed inset-0 bg-black/50 z-[100] transition-opacity duration-300"
               onClick={() => setMobileMenuOpen(false)}
             />
           )}
           {/* Sidebar Drawer */}
-          <div 
-            className={`fixed top-0 bottom-0 left-0 z-[101] transition-transform duration-300 ease-in-out ${
-              mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-            }`}
+          <div
+            className={`fixed top-0 bottom-0 left-0 z-[101] transition-transform duration-300 ease-in-out ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+              }`}
           >
             <SidebarComponent
               collapsed={false}

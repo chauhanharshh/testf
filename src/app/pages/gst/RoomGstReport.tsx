@@ -105,29 +105,145 @@ export function RoomGstReport() {
 
     const exportToCsv = () => {
         if (data.length === 0) return;
-        const exportData = data.map((r) => {
+
+        const totalCols = 17;
+        const centerCol = Math.floor(totalCols / 2);
+        const emptyRow = () => Array(totalCols).fill('');
+        const centeredRow = (value: string) => {
+            const row = Array(totalCols).fill('');
+            row[centerCol] = value;
+            return row;
+        };
+
+        // Fixed: date format DD-MM-YYYY, charges summary properly structured
+        const rows: string[][] = [
+            centeredRow(activeHotel?.name || ''),
+            centeredRow('Invoice Revenue Report'),
+            centeredRow(`Period: ${period.start} to ${period.end} | Generated: ${new Date().toLocaleDateString('en-IN')}`),
+            emptyRow(),
+            [
+                'Invoice Date', 'Bill No.', 'Guest Name', 'Room No',
+                'Room Rent Disc.', 'Room Rent', 'CGST', 'SGST', 'IGST',
+                'Other Char.', 'Other Charges GST', 'Inv. Discount',
+                'Advance', 'Net Payable', 'Cash', 'Bank', 'Co. Cr.'
+            ],
+        ];
+
+        data.forEach((r) => {
             const payments = getPaymentColumns(r);
-            return {
-                "Invoice Date": formatDateForCSV(r.date),
-                "Bill No.": r.invoiceNo,
-                "Guest Name": r.guestName,
-                "Room No": r.roomNumber || "",
-                "Room Rent Disc.": formatRawCurrency(r.roomRentDisc),
-                "Room Rent": formatRawCurrency(r.roomRent),
-                "CGST": formatRawCurrency(r.cgst),
-                "SGST": formatRawCurrency(r.sgst),
-                "IGST": formatRawCurrency(r.igst),
-                "Other Char.": formatRawCurrency(r.otherCharges),
-                "Other Charges GST": formatRawCurrency(r.otherChargesGst),
-                "Inv. Discount": formatRawCurrency(r.invDiscount),
-                "Advance": formatRawCurrency(r.advance),
-                "Net Payable": formatRawCurrency(r.netPayable),
-                "Cash": formatRawCurrency(payments.cash),
-                "Bank": formatRawCurrency(payments.bank),
-                "Co. Cr.": formatRawCurrency(payments.coCr),
-            };
+            rows.push([
+                formatDateForCSV(r.date),
+                r.invoiceNo || '',
+                r.guestName || '',
+                r.roomNumber || '',
+                formatRawCurrency(r.roomRentDisc),
+                formatRawCurrency(r.roomRent),
+                formatRawCurrency(r.cgst),
+                formatRawCurrency(r.sgst),
+                formatRawCurrency(r.igst),
+                formatRawCurrency(r.otherCharges),
+                formatRawCurrency(r.otherChargesGst),
+                formatRawCurrency(r.invDiscount),
+                formatRawCurrency(r.advance),
+                formatRawCurrency(r.netPayable),
+                formatRawCurrency(payments.cash),
+                formatRawCurrency(payments.bank),
+                formatRawCurrency(payments.coCr),
+            ]);
         });
-        exportToCSV(exportData, `invoice_revenue_report_${new Date().getTime()}`);
+
+        rows.push([
+            'TOTAL', '', '', '',
+            formatRawCurrency(totals.roomRentDisc),
+            formatRawCurrency(totals.roomRent),
+            formatRawCurrency(totals.cgst),
+            formatRawCurrency(totals.sgst),
+            formatRawCurrency(totals.igst),
+            formatRawCurrency(totals.otherCharges),
+            formatRawCurrency(totals.otherChargesGst),
+            formatRawCurrency(totals.invDiscount),
+            formatRawCurrency(totals.advance),
+            formatRawCurrency(totals.netPayable),
+            formatRawCurrency(totals.cash),
+            formatRawCurrency(totals.bank),
+            formatRawCurrency(totals.coCr),
+        ]);
+
+        rows.push(emptyRow());
+
+        const totalGST = totals.cgst + totals.sgst + totals.igst;
+        const gstRate = '5.00';
+        const gstRateWithPercent = `${gstRate}%`;
+        const netAmount = totals.roomRent + totals.cgst + totals.sgst + totals.igst - totals.roomRentDisc;
+
+        // CHARGES SUMMARY title row (centered within 9-col summary)
+        const summaryStartCol = centerCol - 4; // 17 cols -> start at col 4 for a 9-col summary
+        const padToSummaryStart = (arr: string[]) => ([
+            ...Array(summaryStartCol).fill(''),
+            ...arr,
+            ...Array(Math.max(0, totalCols - summaryStartCol - arr.length)).fill(''),
+        ]);
+
+        const chargesTitleRow = Array(totalCols).fill('');
+        chargesTitleRow[centerCol] = 'CHARGES SUMMARY';
+        rows.push(chargesTitleRow);
+
+        rows.push(padToSummaryStart([
+            'Charge Type', 'Charges', 'Discount', 'GST %',
+            'CGST', 'SGST', 'IGST', 'GST', 'Net Amount',
+        ]));
+
+        rows.push(padToSummaryStart([
+            'Room Charges',
+        ]));
+
+        rows.push(padToSummaryStart([
+            'Room Charges',
+            formatRawCurrency(totals.roomRent),
+            formatRawCurrency(totals.roomRentDisc),
+            gstRateWithPercent,
+            formatRawCurrency(totals.cgst),
+            formatRawCurrency(totals.sgst),
+            formatRawCurrency(totals.igst),
+            formatRawCurrency(totalGST),
+            formatRawCurrency(netAmount),
+        ]));
+
+        rows.push(padToSummaryStart([
+            'GRAND TOTAL',
+            formatRawCurrency(totals.roomRent),
+            formatRawCurrency(totals.roomRentDisc),
+            '',
+            formatRawCurrency(totals.cgst),
+            formatRawCurrency(totals.sgst),
+            formatRawCurrency(totals.igst),
+            formatRawCurrency(totalGST),
+            formatRawCurrency(netAmount),
+        ]));
+
+        const csvContent = rows.map((row) =>
+            row.map((cell, colIndex) => {
+                const val = String(cell ?? '');
+                const looksLikeDdMmYyyy = colIndex === 0 && /^\d{2}-\d{2}-\d{4}$/.test(val);
+                // Fixed: date format DD-MM-YYYY, keep as text to avoid Excel "####" rendering
+                return looksLikeDdMmYyyy
+                    ? `"\'${val.replace(/"/g, '""')}"`
+                    : (val.includes(',') || val.includes('"')
+                        ? `"${val.replace(/"/g, '""')}"`
+                        : val);
+            }).join(',')
+        ).join('\n');
+
+        const BOM = '\uFEFF';
+        const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Invoice_Revenue_Report_${period.start}_to_${period.end}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     };
 
     const handlePrint = () => {

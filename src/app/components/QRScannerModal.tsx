@@ -1,7 +1,8 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { QrCode, X, Camera } from "lucide-react";
+import { QrCode, X, Camera, Image as ImageIcon, Loader2 } from "lucide-react";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { toast } from "sonner";
 
 export function QRScannerModal({
   isOpen,
@@ -13,6 +14,8 @@ export function QRScannerModal({
   onScanSuccess: (data: string) => void;
 }) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isScanningFile, setIsScanningFile] = useState(false);
   const isMobile = useMediaQuery("(max-width: 768px)");
 
   useEffect(() => {
@@ -62,11 +65,43 @@ export function QRScannerModal({
     }
   }, [isOpen, onScanSuccess, isMobile]);
 
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsScanningFile(true);
+    try {
+      // Create a temporary scanner if camera isn't running, or use the current one
+      let scanner = scannerRef.current;
+      if (!scanner) {
+        // Just for file scanning, we don't need a DOM container necessarily if second arg is false
+        // However, Html5Qrcode constructor still requires an element ID.
+        // We'll use the existing "qr-reader" if available.
+        scanner = new Html5Qrcode("qr-reader");
+      }
+
+      const decodedText = await scanner.scanFileV2(file, false);
+      if (decodedText) {
+        // Success! Stop camera if active and signal success
+        if (scanner.isScanning) {
+          await scanner.stop();
+        }
+        onScanSuccess(decodedText.decodedText);
+      }
+    } catch (err) {
+      console.error("File scanning failed:", err);
+      toast.error("Could not find a valid QR code in this image.");
+    } finally {
+      setIsScanningFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/90 ${isMobile ? '' : 'p-4'}`}>
-      <div className={`bg-white overflow-hidden relative shadow-2xl transition-all duration-300 ${isMobile ? 'w-full h-full' : 'rounded-2xl w-full max-w-md'}`}>
+      <div className={`bg-white overflow-y-auto relative shadow-2xl transition-all duration-300 scrollbar-thin scrollbar-thumb-amber-500 scrollbar-track-transparent ${isMobile ? 'w-full h-full' : 'rounded-2xl w-full max-w-md max-h-[90vh]'}`}>
         {/* Header */}
         <div className={`p-4 border-b flex items-center justify-between ${isMobile ? 'pt-10' : ''}`} style={{ background: "#F9FAFB" }}>
           <div className="flex items-center gap-2">
@@ -113,10 +148,34 @@ export function QRScannerModal({
         </div>
 
         {/* Footer/Action */}
-        <div className={`absolute bottom-0 left-0 right-0 p-6 bg-white border-t flex flex-col gap-3 ${isMobile ? 'pb-10' : ''}`}>
+        <div className={`p-6 bg-white border-t flex flex-col gap-3 ${isMobile ? 'pb-10' : ''}`}>
+          <input
+            type="file"
+            ref={fileInputRef}
+            className="hidden"
+            accept="image/*"
+            onChange={handleFileSelect}
+          />
+          <button 
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isScanningFile}
+            className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {isScanningFile ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                READING IMAGE...
+              </>
+            ) : (
+              <>
+                <ImageIcon className="w-4 h-4" />
+                SELECT FROM GALLERY
+              </>
+            )}
+          </button>
           <button 
             onClick={onClose}
-            className="w-full py-3.5 bg-gray-100 text-gray-700 rounded-xl font-bold text-sm shadow-sm transition-all" // Removed: active scale animation for instant click response
+            className="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-sm shadow-sm transition-all"
           >
             CLOSE SCANNER
           </button>

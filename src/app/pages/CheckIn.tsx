@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Room, Booking } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, generateId } from "../utils/format";
+import { calculateRoomDays, formatDate, formatDateTime, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency, generateId } from "../utils/format";
 import {
   UserPlus,
   Check,
@@ -622,10 +622,9 @@ export function CheckIn() {
                               </div>
                               <div
                                 className="text-xs"
-                                style={{ color: "#6B7280" }}
+                                style={{ color: "#6B7280", fontFamily: "Segoe UI, Tahoma, sans-serif" }}
                               >
-                                Room {b.room?.roomNumber || b.roomId?.slice(-4)} · {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} →{" "}
-                                {b.checkOutDate}
+                                {b.room?.roomNumber ? `Room ${b.room.roomNumber}` : (b.roomNumber || "No Room Assigned")} · {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({daysBetween(b.checkInDate, b.checkOutDate)}N)
                               </div>
                             </div>
                             <div className="text-right mr-2">
@@ -1097,7 +1096,7 @@ export function CheckIn() {
                     }}
                   >
                     {form.guestName} · {form.adults + form.children} guests ·{" "}
-                    {nights} nights ({form.checkInDate} → {form.checkOutDate})
+                    {nights} nights ({formatActualCheckInDateTime(null, null, form.checkInDate, form.checkInTime)} → {formatCheckOutDateTime(null, null, form.checkOutDate, form.checkOutTime)})
                   </div>
                   <RoomPicker
                     rooms={hotelRooms}
@@ -1554,7 +1553,7 @@ export function CheckIn() {
                         <span>📞 {b.guestPhone}</span>
                         <span>🏨 Room {b.room?.roomNumber || (b.roomId ? b.roomId.slice(-4) : '–')}</span>
                         <span>
-                          📅 {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {b.checkOutDate} ({nights}N)
+                          📅 {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({nights}N)
                         </span>
                         <span>
                           👥 {b.adults}A/{b.children}C
@@ -1667,7 +1666,7 @@ export function CheckIn() {
                       Room {b.room?.roomNumber || (b.roomId ? b.roomId.slice(-4) : '–')}
                     </td>
                     <td className="px-4 py-3 text-sm">{formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)}</td>
-                    <td className="px-4 py-3 text-sm">{b.checkOutDate}</td>
+                    <td className="px-4 py-3 text-sm">{formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)}</td>
                     <td className="px-4 py-3 text-sm text-green-600">
                       {formatCurrency(b.advanceAmount)}
                     </td>

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { formatActualCheckInDateTime, formatCurrency } from "../utils/format";
+import { formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency } from "../utils/format";
 import { exportToCSV } from "../utils/tableExport";
 import {
   UserCheck,
@@ -252,7 +252,7 @@ export function TodaysView() {
       "Guest Name": b.guestName,
       Room: b.room?.roomNumber || "—",
       "Check-In": formatActualCheckInDateTime(b, b?.reservation, b?.checkInDate),
-      "Check-Out": (b.checkOutDate as string)?.split("T")[0] || "—",
+      "Check-Out": formatCheckOutDateTime(b),
       Amount: b.totalAmount,
       Status: b.status,
     }));
@@ -489,7 +489,7 @@ export function TodaysView() {
                             Room {b.room?.roomNumber || "—"}
                           </td>
                           <td className="px-4 py-3 text-sm">{formatActualCheckInDateTime(b, b?.reservation, b?.checkInDate)}</td>
-                          <td className="px-4 py-3 text-sm">{(b.checkOutDate as string)?.split("T")[0]}</td>
+                          <td className="px-4 py-3 text-sm">{formatCheckOutDateTime(b)}</td>
                           <td className="px-4 py-3 text-sm text-center">
                             {b.adults + (b.children || 0)}
                           </td>
@@ -603,7 +603,7 @@ export function TodaysView() {
                         </td>
                         <td className="px-4 py-3 text-sm">{formatActualCheckInDateTime(inv.bill?.booking, inv.bill?.booking?.reservation, inv.bill?.booking?.checkInDate)}</td>
                         <td className="px-4 py-3 text-sm">
-                          {inv.bill?.booking?.checkOutDate?.split("T")[0] || "—"}
+                          {formatCheckOutDateTime(inv.bill?.booking || inv)}
                         </td>
                         <td
                           className="px-4 py-3 font-bold text-sm"

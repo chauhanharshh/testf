@@ -7,6 +7,7 @@ import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency, formatDate } from "../utils/format";
 import { AdvancePayment } from "../contexts/PMSContext";
 import { CreditCard, Plus, Edit3, X, Save } from "lucide-react";
+import { NumericInput } from "../components/ui/NumericInput";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -446,12 +447,16 @@ export function AdvancePayments() {
                     className="w-full px-3 py-2.5 rounded-lg outline-none"
                     style={{ border: "2px solid #E5E1DA" }}
                     value={form.bookingId || ""}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const bId = e.target.value;
+                      const booking = hotelBookings.find((b) => b.id === bId);
                       setForm((f) => ({
                         ...f,
-                        bookingId: e.target.value || undefined,
-                      }))
-                    }
+                        bookingId: bId || undefined,
+                        guestName: booking ? booking.guestName : f.guestName,
+                        hotelId: booking ? booking.hotelId : f.hotelId,
+                      }));
+                    }}
                   >
                     <option value="">-- Walk-in / Unlinked --</option>
                     {hotelBookings.map((b) => (
@@ -469,15 +474,14 @@ export function AdvancePayments() {
                     >
                       Amount (₹) *
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput
                       className="w-full px-3 py-2.5 rounded-lg outline-none"
                       style={{ border: "2px solid #E5E1DA" }}
                       value={form.amount}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setForm((f) => ({
                           ...f,
-                          amount: parseFloat(e.target.value) || 0,
+                          amount: val,
                         }))
                       }
                     />
@@ -489,15 +493,14 @@ export function AdvancePayments() {
                     >
                       Used Amount (₹)
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput
                       className="w-full px-3 py-2.5 rounded-lg outline-none"
                       style={{ border: "2px solid #E5E1DA" }}
                       value={form.usedAmount}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setForm((f) => ({
                           ...f,
-                          usedAmount: parseFloat(e.target.value) || 0,
+                          usedAmount: val,
                         }))
                       }
                     />

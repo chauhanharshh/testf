@@ -12,6 +12,7 @@ import {
   Save,
   AlertCircle
 } from "lucide-react";
+import { NumericInput } from "../components/ui/NumericInput";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -614,15 +615,14 @@ export function RestaurantMenu() {
                 >
                   Price (₹) *
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   className="w-full px-3 py-2.5 rounded-lg outline-none"
                   style={{ border: "2px solid #E5E1DA" }}
                   value={itemForm.price}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setItemForm((f) => ({
                       ...f,
-                      price: parseFloat(e.target.value) || 0,
+                      price: val,
                     }))
                   }
                 />

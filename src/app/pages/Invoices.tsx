@@ -9,6 +9,9 @@ import {
   formatCurrency,
   formatDate,
   formatActualCheckInDateTime,
+  formatCheckOutDateTime,
+  toDateWithNoonDefault,
+  formatDateTime,
 } from "../utils/format";
 import { Receipt, Plus, Eye, Printer, X, Check, CreditCard, Download, Search, Edit2 } from "lucide-react";
 import { InvoiceModal } from "../components/InvoiceModal";
@@ -181,9 +184,7 @@ export function Invoices() {
 
   const formatInvoiceDateValue = (dateStr: any) => {
     if (!dateStr) return 'N/A';
-    const d = new Date(dateStr);
-    if (Number.isNaN(d.getTime())) return 'N/A';
-    return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+    return formatDateTime(toDateWithNoonDefault(dateStr));
   };
 
   const getInvoiceDisplayFields = (invoice: any) => {
@@ -211,24 +212,12 @@ export function Invoices() {
       booking?.room?.number ||
       booking?.room?.roomNumber || '—';
 
-    const checkInRaw =
-      invoice?.checkIn ||
-      invoice?.checkInDate ||
-      booking?.checkInDate ||
-      booking?.checkIn || '';
-
-    const checkOutRaw =
-      invoice?.checkOut ||
-      invoice?.checkOutDate ||
-      booking?.checkOutDate ||
-      booking?.checkOut || '';
-
     return {
       booking,
       guestName,
       roomNumber,
-      checkIn: formatInvoiceDateValue(checkInRaw),
-      checkOut: formatInvoiceDateValue(checkOutRaw),
+      checkIn: formatActualCheckInDateTime(booking as any, (booking as any)?.reservation, invoice?.checkIn || invoice?.checkInDate || booking?.checkInDate || booking?.checkIn),
+      checkOut: formatCheckOutDateTime(booking || invoice),
     };
   };
 

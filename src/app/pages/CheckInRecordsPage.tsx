@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency } from "../utils/format";
+import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatCheckOutDateTime } from "../utils/format";
 import { exportToCSV } from "../utils/tableExport";
 import {
   Search,
@@ -86,7 +86,7 @@ export function CheckInRecordsPage() {
       Phone: b.guestPhone,
       Room: b.roomNumber,
       "Check-In": formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate),
-      "Check-Out": b.checkOutDate || "—",
+      "Check-Out": formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate),
       Amount: b.totalAmount,
       Advance: b.advanceAmount,
       Status: b.status,
@@ -119,7 +119,7 @@ export function CheckInRecordsPage() {
           b.guestPhone,
           `Room ${b.roomNumber}`,
           formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate),
-          b.checkOutDate || "—",
+          formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate),
           `${nights}N`,
           formatCurrency(b.totalAmount),
           formatCurrency(b.advanceAmount),
@@ -386,7 +386,9 @@ export function CheckInRecordsPage() {
                         <td className="px-4 py-3 text-sm">
                           {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)}
                         </td>
-                        <td className="px-4 py-3 text-sm">{b.checkOutDate}</td>
+                        <td className="px-4 py-3 text-sm">
+                          {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)}
+                        </td>
                         <td className="px-4 py-3 text-sm text-center">
                           {nights}N
                         </td>

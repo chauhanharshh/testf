@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Room, Booking } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency } from "../utils/format";
+import { calculateRoomDays, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency } from "../utils/format";
 import { calculateRoomTax } from "../utils/tax";
 import { resolveBrandName, resolveLogoUrl, handleLogoImageError } from "../utils/branding";
 import {
@@ -93,16 +93,6 @@ const SC = {
 
 function daysBetween(a: string, b: string) {
   return calculateRoomDays(a, b);
-}
-
-function formatCheckOut(date?: string, time?: string) {
-  if (!date) return "-";
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return time ? `${date}, ${time}` : date;
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  const month = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const year = d.getUTCFullYear();
-  return time ? `${day}/${month}/${year}, ${time}` : `${day}/${month}/${year}`;
 }
 
 // ── ROOM DETAIL PANEL ─────────────────────────────────────────
@@ -284,7 +274,7 @@ function RoomDetailPanel({
                 <div className="flex items-center gap-2">
                   <Calendar className="w-3.5 h-3.5" style={{ color: T.gold }} />
                   <span className="text-sm" style={{ color: T.sub }}>
-                    {formatActualCheckInDateTime(booking as any, (booking as any)?.reservation, booking.checkInDate)} → {formatCheckOut(booking.checkOutDate, booking.checkOutTime)}
+                    {formatActualCheckInDateTime(booking as any, (booking as any)?.reservation, booking.checkInDate)} → {formatCheckOutDateTime(booking)}
                     <br />
                     <span className="text-[10px] italic">({nights} nights)</span>
                   </span>
@@ -438,6 +428,18 @@ function RoomDetailPanel({
                 }}
               >
                 PROCESS CHECK-IN
+              </button>
+            )}
+            {room.status === "occupied" && booking && (
+              <button
+                onClick={() => navigate(`/hotel/checkout?bookingId=${booking.id}`)}
+                className="w-full py-4 rounded-xl font-bold text-white text-sm transition-all shadow-md flex items-center justify-center gap-2"
+                style={{
+                  background: "#9c0000",
+                }}
+              >
+                <LogOut className="w-4 h-4" />
+                CHECK OUT & SETTLE BILL
               </button>
             )}
             {/* Removed: action buttons from room detail view (show info only) */}
@@ -882,7 +884,7 @@ function RoomCard({
               {(booking.companyName || (booking as any).company?.name) && ` • ${booking.companyName || (booking as any).company?.name}`}
             </div>
             <div className="text-xs" style={{ color: "#ffffff", fontFamily: "Calibri, 'Calibri Regular', sans-serif" }}>
-              {formatActualCheckInDateTime(booking as any, (booking as any)?.reservation, booking.checkInDate)} → {formatCheckOut(booking.checkOutDate, booking.checkOutTime)}
+              {formatActualCheckInDateTime(booking as any, (booking as any)?.reservation, booking.checkInDate)} → {formatCheckOutDateTime(booking)}
             </div>
             <div className="text-xs font-medium" style={{ color: "#ffffff", fontFamily: "Calibri, 'Calibri Regular', sans-serif" }}>
               ({nights}N) · Bal:{" "}
@@ -1115,6 +1117,11 @@ export function HotelDashboard() {
     : 0;
 
   const handleRoomCardClick = useCallback((room: Room) => {
+    if (room.status === "vacant") {
+      navigate(`/hotel/check-in?roomId=${room.id}`);
+      return;
+    }
+
     const existingTimer = roomCardClickTimersRef.current[room.id];
     if (existingTimer) {
       window.clearTimeout(existingTimer);
@@ -1124,7 +1131,7 @@ export function HotelDashboard() {
       setSelectedRoom(room);
       delete roomCardClickTimersRef.current[room.id];
     }, 220);
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     return () => {

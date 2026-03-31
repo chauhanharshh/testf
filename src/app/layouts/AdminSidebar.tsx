@@ -356,6 +356,11 @@ const ADMIN_SECTIONS: NavSection[] = [
         icon: <Receipt className="w-4 h-4" />,
       },
       {
+        label: "Day Closing",
+        path: "/admin/restaurant/day-closing",
+        icon: <CheckCircle className="w-4 h-4" />,
+      },
+      {
         label: "Reports",
         path: "/admin/restaurant/reports",
         icon: <BarChart3 className="w-4 h-4" />,
@@ -364,11 +369,6 @@ const ADMIN_SECTIONS: NavSection[] = [
         label: "Expenses",
         path: "/admin/restaurant/expenses",
         icon: <Wallet className="w-4 h-4" />,
-      },
-      {
-        label: "Day Closing",
-        path: "/admin/restaurant/day-closing",
-        icon: <Lock className="w-4 h-4" />,
       },
     ],
   },
@@ -445,11 +445,6 @@ const ADMIN_SECTIONS: NavSection[] = [
         label: "Reports",
         path: "/admin/reports",
         icon: <BarChart3 className="w-4 h-4" />,
-      },
-      {
-        label: "Day Closing",
-        path: "/admin/day-closing",
-        icon: <ClipboardList className="w-4 h-4" />,
       },
       {
         label: "Hotel Management",
@@ -556,17 +551,8 @@ export function AdminSidebar({ collapsed, onToggle }: SidebarProps) {
   const userRole = user?.role?.toLowerCase();
 
   if (userRole === "restaurant_admin") {
-    sections = sections.filter((s) => s.title === "Restaurant" || s.title === "GST Reports (Admin)");
-    // Further filter GST reports if needed
-    sections = sections.map(s => {
-      if (s.title === "GST Reports (Admin)") {
-        return {
-          ...s,
-          items: s.items.filter(item => item.label === "Restaurant GST" || item.label === "SAC/HSN Summary")
-        };
-      }
-      return s;
-    });
+    // Restaurant Admin portal: show ONLY Restaurant module in the sidebar.
+    sections = sections.filter((s) => s.title === "Restaurant");
   } else if (!restaurantEnabled) {
     sections = sections
       .filter((s) => s.title !== "Restaurant")
@@ -609,7 +595,7 @@ export function AdminSidebar({ collapsed, onToggle }: SidebarProps) {
   const defaultOpen: Record<string, boolean> = {};
   sections.forEach((s) => {
     defaultOpen[s.title] =
-      s.title === "Hotel Management" || s.title === "Today's";
+      s.title === "Hotel Management" || s.title === "Today's" || s.title === "Restaurant";
   });
 
   const [openSections, setOpenSections] =
@@ -685,10 +671,10 @@ export function AdminSidebar({ collapsed, onToggle }: SidebarProps) {
         <button
           onClick={onToggle}
           className="ml-auto flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-colors no-drag"
-          style={{ 
-            color: "#FFFFFF", 
+          style={{
+            color: "#FFFFFF",
             WebkitAppRegion: "no-drag",
-            background: "rgba(255,255,255,0.05)" 
+            background: "rgba(255,255,255,0.05)"
           } as any}
           onMouseEnter={(e) =>
             (e.currentTarget.style.backgroundColor = "rgba(221, 215, 204,0.15)")
@@ -706,7 +692,7 @@ export function AdminSidebar({ collapsed, onToggle }: SidebarProps) {
       </div>
 
       {/* Hotel Selector (Admin Only) */}
-      {!collapsed && (
+      {!collapsed && hotels.length > 1 && (
         <div
           className="px-3 py-3"
           style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}

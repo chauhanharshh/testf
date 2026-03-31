@@ -15,6 +15,7 @@ import {
   Save,
   AlertCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -42,7 +43,7 @@ const emptyForm = (): Omit<Expense, "id"> => ({
   hotelId: "",
   category: "Utilities",
   description: "",
-  amount: 0,
+  amount: "" as any,
   expenseDate: new Date().toISOString().split("T")[0],
   payee: "",
   paymentMethod: "cash",
@@ -88,11 +89,15 @@ export function Expenses() {
   };
 
   const handleSave = () => {
-    if (!form.description || !form.amount || !form.hotelId) return;
+    if (!form.description || !form.amount || !form.hotelId) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    const finalForm = { ...form, amount: Number(form.amount) || 0 };
     if (editingId) {
-      updateExpense(editingId, form);
+      updateExpense(editingId, finalForm);
     } else {
-      addExpense(form);
+      addExpense(finalForm);
     }
     setShowForm(false);
   };
@@ -583,7 +588,7 @@ export function Expenses() {
                     onChange={(e) =>
                       setForm((f) => ({
                         ...f,
-                        amount: parseFloat(e.target.value) || 0,
+                        amount: e.target.value as any,
                       }))
                     }
                   />
