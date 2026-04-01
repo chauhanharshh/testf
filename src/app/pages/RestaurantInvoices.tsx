@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { exportToCSV, printTable, formatDateForCSV } from '../utils/tableExport';
 import { AppLayout } from "../layouts/AppLayout";
 import { usePMS } from "../contexts/PMSContext";
@@ -29,7 +29,6 @@ import api from "../services/api";
 import { useNavigate } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { printHtml } from "../utils/print";
 
 export default function RestaurantInvoices() {
     const { isLoading: pmsLoading } = usePMS();
@@ -55,9 +54,10 @@ export default function RestaurantInvoices() {
     const DARKGOLD = "var(--primary, #A8832D)";
     const RECEIPT_DASH = "- ".repeat(21).trim();
 
-    const fetchInvoices = async () => {
+    const fetchInvoices = useCallback(async () => {
         try {
             setLoading(true);
+            // Fix 2.6: useCallback ensures user/selectedHotelFilter are fresh on every call
             const adminId = user?.hotel?.adminId || (user as any)?.adminId;
             const params: any = {};
             if (adminId) params.adminId = adminId;
@@ -79,11 +79,11 @@ export default function RestaurantInvoices() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [user, selectedHotelFilter]);
 
     useEffect(() => {
         fetchInvoices();
-    }, [selectedHotelFilter, statusFilter, dateFilter]);
+    }, [fetchInvoices, statusFilter, dateFilter]);
 
     useEffect(() => {
         const handleInvoiceGenerated = () => {
@@ -94,7 +94,8 @@ export default function RestaurantInvoices() {
         return () => {
             window.removeEventListener("restaurant:invoice-generated", handleInvoiceGenerated as EventListener);
         };
-    }, []);
+    // Fix 2.6: depend on fetchInvoices so event handler always has fresh closure
+    }, [fetchInvoices]);
 
     useEffect(() => {
         const handleAfterPrint = () => setIsPrinting(false);
@@ -164,11 +165,6 @@ export default function RestaurantInvoices() {
 
     const handlePreviewPrint = () => {
         setIsPrinting(true);
-        if (typeof window !== "undefined" && (window as any).electronAPI?.printHtml && invoiceToPreview) {
-            printHtml(buildThermalReceiptHtml(invoiceToPreview));
-            setTimeout(() => setIsPrinting(false), 250);
-            return;
-        }
         window.print();
     };
 

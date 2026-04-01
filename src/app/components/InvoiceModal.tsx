@@ -562,12 +562,14 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
   const itemsChargesTotal = invoice.isModified ? (Number(invoice.roomRent || 0) + Number(invoice.otherCharges || 0) + Number(invoice.miscCharges || 0)) : items.reduce((sum, item) => sum + Number(item.charges || 0), 0);
   const itemsDiscountTotal = items.reduce((sum, item) => sum + Number(item.discount || 0), 0);
   const itemsGstTotal = invoice.isModified ? (Number(invoice.cgst || 0) + Number(invoice.sgst || 0)) : items.reduce((sum, item) => sum + Number(item.gst || 0), 0);
+  const round2 = (v: number) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
   const itemsBeforeRound = invoice.isModified ? (Number(invoice.totalAmount || 0)) : items.reduce((sum, item) => sum + Number(item.total || 0), 0);
-  const itemsRoundOff = Math.round(itemsBeforeRound) - itemsBeforeRound;
-  const itemsTotalAmount = Math.round(itemsBeforeRound);
+  // Keep exact paise totals (avoid hidden ₹1 rounding).
+  const itemsRoundOff = 0;
+  const itemsTotalAmount = round2(itemsBeforeRound);
   const invoiceDiscount = Number(invoice.discount || 0);
   const advanceAmountForInvoice = invoice.isModified ? Number(invoice.advancePaid || 0) : advanceAmount;
-  const itemsNetPayable = invoice.isModified ? Number(invoice.netPayable || 0) : (itemsTotalAmount - advanceAmount - invoiceDiscount);
+  const itemsNetPayable = invoice.isModified ? Number(invoice.netPayable || 0) : round2(itemsTotalAmount - advanceAmount - invoiceDiscount);
   const itemsCgst = itemsGstTotal / 2;
   const itemsSgst = itemsGstTotal / 2;
 
@@ -667,6 +669,9 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
         .sig-line { border-top: 3px solid #C6A75E; margin-bottom: 8px; font-weight: bold; }
         .late-checkout-note { font-size: 11px; font-style: italic; color: #555; margin-top: 10px; margin-bottom: 10px; border-top: 1px solid #ccc; padding-top: 6px; }
         
+        /* Ensure portrait orientation for invoices (Electron + browser) */
+        @page { size: A4 portrait; margin: 10mm; }
+
         @media print { 
           body { padding: 0; }
           .invoice-wrapper { width: 100%; max-width: none; border: none; }
@@ -680,7 +685,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
             opacity: 0.12; /* Fixed: consistent opacity for print */
           }
           * { font-weight: bold !important; } /* Added: bold all invoice text for print */
-          @page { size: portrait; margin: 10mm; }
+          @page { size: A4 portrait; margin: 10mm; }
         }
       </style>
       <script>

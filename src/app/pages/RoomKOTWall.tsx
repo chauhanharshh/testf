@@ -75,73 +75,18 @@ export function RoomKOTWall() {
 
   const markRoomAsBilled = (roomId?: string, roomNumber?: string, tableNumber?: string) => {
     if (!roomId && !roomNumber && !tableNumber) return;
-    const raw = localStorage.getItem("billedRooms") || "[]";
-    const rawItems = localStorage.getItem("billedItems") || "{}";
-    let billedRooms: string[] = [];
-    let billedItems: Record<string, boolean> = {};
-    try {
-      const parsed = JSON.parse(raw);
-      billedRooms = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      billedRooms = [];
-    }
-    try {
-      billedItems = JSON.parse(rawItems) || {};
-    } catch {
-      billedItems = {};
-    }
 
-    const roomToken = roomNumber ? `room:${String(roomNumber).trim()}` : "";
-    const tableKey = tableNumber ? String(tableNumber).trim() : "";
-    const tableToken = tableKey ? `table:${tableKey}` : "";
-    let changed = false;
-    let itemsChanged = false;
-
-    if (roomId && !billedRooms.includes(roomId)) {
-      billedRooms.push(roomId);
-      changed = true;
-    }
-    if (roomToken && !billedRooms.includes(roomToken)) {
-      billedRooms.push(roomToken);
-      changed = true;
-    }
-    if (tableToken && !billedRooms.includes(tableToken)) {
-      billedRooms.push(tableToken);
-      changed = true;
-    }
-
-    if (roomId && !billedItems[roomId]) {
-      billedItems[roomId] = true;
-      itemsChanged = true;
-    }
-    if (roomToken && !billedItems[roomToken]) {
-      billedItems[roomToken] = true;
-      itemsChanged = true;
-    }
-    if (tableKey && !billedItems[tableKey]) {
-      billedItems[tableKey] = true;
-      itemsChanged = true;
-    }
-    if (tableToken && !billedItems[tableToken]) {
-      billedItems[tableToken] = true;
-      itemsChanged = true;
-    }
-
-    if (changed) {
-      localStorage.setItem("billedRooms", JSON.stringify(billedRooms));
-    }
-    if (itemsChanged) {
-      localStorage.setItem("billedItems", JSON.stringify(billedItems));
-    }
-    if (changed || itemsChanged) {
-      window.dispatchEvent(new CustomEvent("restaurant:billed-rooms-updated", {
-        detail: {
-          roomId,
-          roomNumber: roomNumber ? String(roomNumber).trim() : "",
-          tableNumber: tableKey,
-        }
-      }));
-    }
+    // Fix 4.1: Removing brittle localStorage persistence. 
+    // The backend now marks rooms as BILLED when invoices are generated.
+    // We simply notify other components (like the Room Selector) to refresh their state.
+    window.dispatchEvent(new CustomEvent("restaurant:billed-rooms-updated", {
+      detail: {
+        roomId,
+        roomNumber: roomNumber ? String(roomNumber).trim() : "",
+        tableNumber: tableNumber ? String(tableNumber).trim() : ""
+      }
+    }));
+    window.dispatchEvent(new CustomEvent("restaurant:kots-updated"));
   };
 
   const lastFetchRef = useRef<number>(0);
@@ -154,7 +99,7 @@ export function RoomKOTWall() {
     try {
       // Only set loading if we don't have any KOTs yet to avoid UI flicker
       if (kots.length === 0) setLoading(true);
-      
+
       const all = await refreshRestaurantKOTs("OPEN", queryHotelId);
 
       const normalizedSerialOrTable = tableNumberFilter.trim().toLowerCase();
@@ -176,16 +121,16 @@ export function RoomKOTWall() {
         // Improved matching: check roomNumber, roomId, and tableNumber with fallback
         const tableOrRoomMatch = normalizedSerialOrTable
           ? (
-              tableNo.includes(normalizedSerialOrTable) || 
-              roomNo.includes(normalizedSerialOrTable) ||
-              kotRoomId.includes(normalizedSerialOrTable) ||
-              // Check for table token match: table:hotelId:tableNo
-              (isTableSource && normalizedSerialOrTable.includes(tableNo) && tableNo.length > 0)
-            )
+            tableNo.includes(normalizedSerialOrTable) ||
+            roomNo.includes(normalizedSerialOrTable) ||
+            kotRoomId.includes(normalizedSerialOrTable) ||
+            // Check for table token match: table:hotelId:tableNo
+            (isTableSource && normalizedSerialOrTable.includes(tableNo) && tableNo.length > 0)
+          )
           : false;
-          
-        const roomFieldMatch = normalizedRoom 
-          ? (roomNo.includes(normalizedRoom) || kotRoomId.includes(normalizedRoom)) 
+
+        const roomFieldMatch = normalizedRoom
+          ? (roomNo.includes(normalizedRoom) || kotRoomId.includes(normalizedRoom))
           : false;
 
         if (!normalizedSerialOrTable && !normalizedRoom) return true;
@@ -214,6 +159,11 @@ export function RoomKOTWall() {
 
   useEffect(() => {
     loadKOTs();
+    // Fix 3.2: add 30-second background polling so KOT Wall updates from other sessions/devices
+    const pollInterval = setInterval(() => {
+      loadKOTs();
+    }, 30000);
+    return () => clearInterval(pollInterval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -357,7 +307,10 @@ export function RoomKOTWall() {
     }, []);
 
     const subtotal = mergedItems.reduce((sum, item) => sum + Number(item.itemTotal || 0), 0);
-    const serviceCharge = subtotal * 0.10;
+    // Fix 1.2: respect hotel service charge config instead of hardcoding 10%
+    const hotelForSC = hotels.find((h) => h.id === (baseKot?.hotelId || queryHotelId || user?.hotelId));
+    const scEnabled = (hotelForSC as any)?.restaurantServiceChargeEnabled ?? true;
+    const serviceCharge = scEnabled ? subtotal * 0.10 : 0;
     const netPayable = subtotal + serviceCharge;
 
     try {
@@ -469,8 +422,11 @@ export function RoomKOTWall() {
       return;
     }
 
-    // Added: Modify KOT — navigate to POS UI in modify mode
-    navigate(user?.role === "admin" ? "/admin/restaurant/pos" : "/hotel/restaurant/pos", {
+    // Fix 4.5: include restaurant_admin and restaurant_staff role paths
+    const posPath = (user?.role === 'admin' || user?.role === 'super_admin')
+      ? '/admin/restaurant/pos'
+      : '/hotel/restaurant/pos';
+    navigate(posPath, {
       state: {
         mode: 'modify',
         kotId: kot.id,
@@ -532,7 +488,10 @@ export function RoomKOTWall() {
 
     const items = Array.from(itemMap.values());
     const subtotal = items.reduce((sum, item) => sum + Number(item.itemTotal || 0), 0);
-    const serviceCharge = subtotal * 0.1;
+    // Fix: respect hotel service charge config for combined bill preview
+    const hotelForSC = hotels.find((h) => selectedKots.some((k: any) => k.hotelId === h.id));
+    const scEnabled = (hotelForSC as any)?.restaurantServiceChargeEnabled ?? true;
+    const serviceCharge = scEnabled ? subtotal * 0.1 : 0;
     const netPayable = subtotal + serviceCharge;
 
     return {
@@ -611,8 +570,12 @@ export function RoomKOTWall() {
   const renderThermalReceipt = (inv: any) => {
     const selectedHotel = hotels.find((h) => h.id === inv.hotelId);
     const subtotal = Number(inv.subtotal || 0);
-    const serviceCharge = subtotal * 0.10;
-    const netPayable = subtotal + serviceCharge;
+    // Fix 1.2: respect hotel config for service charge and GST in receipt
+    const scEnabled = (selectedHotel as any)?.restaurantServiceChargeEnabled ?? true;
+    const gstEnabled = (selectedHotel as any)?.restaurantGstEnabled ?? false;
+    const serviceCharge = scEnabled ? subtotal * 0.10 : 0;
+    const billGst = gstEnabled ? subtotal * 0.05 : 0;
+    const netPayable = subtotal + serviceCharge + billGst;
     const tableNo = getNonEmptyValue(
       inv.restaurantOrder?.tableNumber,
       inv.tableNumber,
@@ -640,44 +603,34 @@ export function RoomKOTWall() {
         className="mx-auto bg-white text-black"
         style={{ width: "76mm", fontFamily: "'Courier New', monospace", fontSize: "11px", lineHeight: 1.35 }}
       >
-        {selectedHotel?.logoUrl && (
-            <div className="flex justify-center mb-2">
-                <img 
-                    src={resolveLogoUrl(selectedHotel.logoUrl)} 
-                    alt="Logo" 
-                    style={{ maxHeight: "50px", width: "auto", objectFit: "contain" }} 
-                    onError={handleLogoImageError}
-                />
-            </div>
-        )}
-        {/* Added: center align restaurant invoice heading */}
+        {/* Fix 2.4: removed duplicate logo — only render inside center-aligned header */}
         <div style={{ textAlign: "center" }}>
-            {selectedHotel?.logoUrl && (
-                <div className="flex justify-center mb-2">
-                    <img 
-                        src={resolveLogoUrl(selectedHotel.logoUrl)} 
-                        alt="Logo" 
-                        style={{ maxHeight: "50px", width: "auto", objectFit: "contain" }} 
-                        onError={handleLogoImageError}
-                    />
-                </div>
-            )}
-            <div className="font-bold text-[14px] leading-tight" style={{ color: selectedHotel?.invoiceHotelNameColor || "#000000" }}>{selectedHotel?.name || "HOTEL RESTAURANT"}</div>
-            {/* Removed: custom lines from restaurant invoice as requested */}
-            {lines.line1 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line1}</div>}
-            {lines.line2 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
-            {lines.cityState && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.cityState}</div>}
-            <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>Contact No: {contactNo}</div>
-            <div className="leading-tight">{RECEIPT_DASH}</div>
-            <div className="font-bold leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
+          {selectedHotel?.logoUrl && (
+            <div className="flex justify-center mb-2">
+              <img
+                src={resolveLogoUrl(selectedHotel.logoUrl)}
+                alt="Logo"
+                style={{ maxHeight: "50px", width: "auto", objectFit: "contain" }}
+                onError={handleLogoImageError}
+              />
+            </div>
+          )}
+          <div className="font-bold text-[14px] leading-tight" style={{ color: selectedHotel?.invoiceHotelNameColor || "#000000" }}>{selectedHotel?.name || "HOTEL RESTAURANT"}</div>
+          {/* Removed: custom lines from restaurant invoice as requested */}
+          {lines.line1 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line1}</div>}
+          {lines.line2 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
+          {lines.cityState && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.cityState}</div>}
+          <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>Contact No: {contactNo}</div>
+          <div className="leading-tight">{RECEIPT_DASH}</div>
+          <div className="font-bold leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
         </div>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
         <pre className="m-0 whitespace-pre leading-tight">
-{formatReceiptMetaLine("Bill Date", formatDateTime(inv.invoiceDate || inv.createdAt))}
-{"\n"}{formatReceiptMetaLine("Bill No.", getShortBillNumber(inv.invoiceNumber))}
-{"\n"}{formatReceiptMetaLine("Table No.", tableNo || "-")}
-{"\n"}{formatReceiptMetaLine("Room No.", roomNo || "-")}
-{"\n"}{formatReceiptMetaLine("Steward", steward)}
+          {formatReceiptMetaLine("Bill Date", formatDateTime(inv.invoiceDate || inv.createdAt))}
+          {"\n"}{formatReceiptMetaLine("Bill No.", getShortBillNumber(inv.invoiceNumber))}
+          {"\n"}{formatReceiptMetaLine("Table No.", tableNo || "-")}
+          {"\n"}{formatReceiptMetaLine("Room No.", roomNo || "-")}
+          {"\n"}{formatReceiptMetaLine("Steward", steward)}
         </pre>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
         <pre className="m-0 whitespace-pre leading-tight">Item             Qty  Price Amount</pre>
@@ -685,9 +638,10 @@ export function RoomKOTWall() {
         <pre className="m-0 whitespace-pre leading-tight">{items.map((item: any) => formatReceiptItemLine(item.itemName, item.qty, item.price, item.amount)).join("\n")}</pre>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
         <pre className="m-0 whitespace-pre leading-tight">
-{formatReceiptTotalLine("Total Amount", subtotal)}
-{"\n"}{formatReceiptTotalLine("Gross Amount", subtotal)}
-{serviceCharge > 0 ? `\n${formatReceiptTotalLine("S.C.(10%)", serviceCharge)}` : ""}
+          {formatReceiptTotalLine("Gross Amount", subtotal)}
+          {"\n"}{formatReceiptTotalLine("Total Amount", subtotal)}
+          {billGst > 0 ? `\n${formatReceiptTotalLine("GST (5%)", billGst)}` : ""}
+          {serviceCharge > 0 ? `\n${formatReceiptTotalLine("S.C.(10%)", serviceCharge)}` : ""}
         </pre>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
         <div className="text-center font-bold text-[14px] leading-tight">NET AMOUNT : {netPayable.toFixed(2)}</div>

@@ -9,6 +9,8 @@ export interface PrintConfig {
   summaryHtml?: string; // Optional: extra HTML for summaries like "Charges Summary"
 }
 
+import { printHtml } from "./print";
+
 export const printReport = (config: PrintConfig) => {
   const {
     title,
@@ -20,9 +22,6 @@ export const printReport = (config: PrintConfig) => {
     totalsRow,
     summaryHtml
   } = config;
-
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) return;
 
   const html = `
     <!DOCTYPE html>
@@ -257,7 +256,5 @@ export const printReport = (config: PrintConfig) => {
       </body>
     </html>
   `;
-
-  printWindow.document.write(html);
-  printWindow.document.close();
+  printHtml(html);
 };

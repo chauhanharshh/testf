@@ -351,9 +351,6 @@ const routes = [
   { path: "/hotel/gst/invoice-wise", Component: InvoiceWiseGstReport },
   { path: "/hotel/gst/sac-hsn", Component: SacHsnReport },
 ];
-
-const isElectronRuntime = typeof window !== "undefined" && typeof window.electronAPI !== "undefined";
-
-// Fixed: HashRouter required for Electron file:// protocol
+// Use HashRouter for Electron (file:// protocol) and BrowserRouter for web
+const isElectronRuntime = typeof window !== "undefined" && window.location?.protocol === "file:";
 export const router = isElectronRuntime ? createHashRouter(routes) : createBrowserRouter(routes);
-

@@ -7,6 +7,10 @@ export interface TaxBreakdown {
     sgstAmount: number;
 }
 
+function round2(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 /**
  * Calculates GST based on Indian Hotel GST rules:
  * - ₹0 to ₹7500: 5%
@@ -30,9 +34,10 @@ export function calculateRoomTax(dailyRent: number, nights: number = 1): TaxBrea
 
     const totalRoomCharges = rent * numNights;
 
-    const cgstAmount = Math.round((totalRoomCharges * cgstRate) / 100);
-    const sgstAmount = Math.round((totalRoomCharges * sgstRate) / 100);
-    const amount = cgstAmount + sgstAmount;
+    const totalTax = round2((totalRoomCharges * rate) / 100);
+    const cgstAmount = round2(totalTax / 2);
+    const sgstAmount = round2(totalTax - cgstAmount);
+    const amount = round2(cgstAmount + sgstAmount);
 
     return {
         rate,

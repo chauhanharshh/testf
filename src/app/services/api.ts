@@ -1,4 +1,5 @@
 import axios from 'axios';
+import config from "../../config";
 
 // ──────────────────────────────────────────────────────────
 // Dynamic API Base URL — reads from Electron config injection
@@ -7,7 +8,24 @@ import axios from 'axios';
 // Old Render URL: https://pms-backend-1j4y.onrender.com
 // New VPS URL: http://187.127.141.56
 // Updated: API URL changed from Render to VPS
-const BASE_URL = import.meta.env.VITE_API_URL || '/api'; // Relative to frontend domain
+function normalizeBaseUrl(url: string): string {
+    // avoid trailing slash which can break some reverse proxies
+    return String(url || "").trim().replace(/\/+$/, "");
+}
+
+function resolveApiBaseUrl(): string {
+    const envUrl =
+        import.meta.env.VITE_API_URL ||
+        import.meta.env.VITE_API_BASE_URL ||
+        "";
+
+    if (envUrl) return normalizeBaseUrl(envUrl);
+
+    // Web dev/prod behind same origin proxy.
+    return "/api";
+}
+
+const BASE_URL = resolveApiBaseUrl();
 
 export const API_BASE_URL = BASE_URL;
 

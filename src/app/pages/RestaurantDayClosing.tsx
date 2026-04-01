@@ -63,8 +63,9 @@ export default function RestaurantDayClosing() {
     if (selectedHotel || activeHotel) {
       fetchDayClosing();
     }
+    // Fix 3.4: include date filters in deps so changing them auto-fetches
     // eslint-disable-next-line
-  }, [selectedHotel?.id, activeHotel?.id]);
+  }, [selectedHotel?.id, activeHotel?.id, dateFrom, dateTo]);
 
   const fetchDayClosing = async () => {
     try {
@@ -180,8 +181,12 @@ export default function RestaurantDayClosing() {
             </button>
             <button
               style={{ background: '#22c55e' }}
-              disabled={loading || !(records[0]?.isLive)}
-              onClick={() => records[0]?.isLive && handleCloseDay(records[0])}
+              disabled={loading || !records.some((r: any) => r.isLive)}
+              onClick={() => {
+                // Fix 2.5: find the live record dynamically, not always records[0]
+                const liveRecord = records.find((r: any) => r.isLive);
+                if (liveRecord) handleCloseDay(liveRecord);
+              }}
               className="px-6 py-2.5 rounded-xl text-white font-bold shadow-sm hover:opacity-90 disabled:opacity-50 transition-all flex items-center gap-2"
             >
               <CheckCircle className="w-5 h-5" />

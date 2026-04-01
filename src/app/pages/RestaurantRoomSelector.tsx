@@ -25,6 +25,39 @@ export function RestaurantRoomSelector() {
     const [roomStatuses, setRoomStatuses] = useState<Record<string, 'FREE' | 'ACTIVE_KOT' | 'BILLED'>>({});
     const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const CLEANED_TABLES_KEY = `restaurant_cleaned_tables_${user?.id || "anon"}`;
+    const [cleanedTableKeys, setCleanedTableKeys] = useState<string[]>(() => {
+        try {
+            const raw = localStorage.getItem(CLEANED_TABLES_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+
+    const getTableCleanKey = useCallback((hotelId: string, tableNumber: string) => {
+        return `${String(hotelId || "all")}::${String(tableNumber || "").trim()}`;
+    }, []);
+
+    const saveCleanedTableKeys = useCallback((next: string[]) => {
+        setCleanedTableKeys(next);
+        try {
+            localStorage.setItem(CLEANED_TABLES_KEY, JSON.stringify(next));
+        } catch {
+            // Ignore localStorage failures.
+        }
+    }, [CLEANED_TABLES_KEY]);
+
+    useEffect(() => {
+        try {
+            const raw = localStorage.getItem(CLEANED_TABLES_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            setCleanedTableKeys(Array.isArray(parsed) ? parsed : []);
+        } catch {
+            setCleanedTableKeys([]);
+        }
+    }, [CLEANED_TABLES_KEY]);
 
     const isH4U = user?.role === "admin" || user?.role === "super_admin";
     const isRestaurantAdmin = user?.role === "restaurant_admin";
@@ -284,12 +317,12 @@ export function RestaurantRoomSelector() {
             fetchRoomStatuses();
         };
         window.addEventListener('kot-created', refresh);
-        window.addEventListener('bill-generated', refresh);
         window.addEventListener('restaurant:kots-updated', refresh);
+        window.addEventListener('restaurant:billed-rooms-updated', refresh);
         return () => {
             window.removeEventListener('kot-created', refresh);
-            window.removeEventListener('bill-generated', refresh);
             window.removeEventListener('restaurant:kots-updated', refresh);
+            window.removeEventListener('restaurant:billed-rooms-updated', refresh);
         };
     }, [fetchRoomAndKotData, fetchRoomStatuses]);
 
@@ -303,6 +336,12 @@ export function RestaurantRoomSelector() {
         if (targetHotelId) params.set("hotelId", targetHotelId);
 
         if (item?.isTable) {
+            // Starting a new table order should remove any previous cleaned marker.
+            const tableNumber = String(item?.tableId || item?.roomNumber || "").trim();
+            const cleanKey = getTableCleanKey(targetHotelId, tableNumber);
+            if (cleanedTableKeys.includes(cleanKey)) {
+                saveCleanedTableKeys(cleanedTableKeys.filter((k) => k !== cleanKey));
+            }
             params.set("tableId", String(item?.tableId || item?.roomNumber || "").trim());
         } else {
             params.set("roomId", String(item?.id || ""));
@@ -317,24 +356,42 @@ export function RestaurantRoomSelector() {
         });
     };
 
-    // Added: room card color based on KOT status
+    // Added: card color based on KOT status
     // red=open KOT, yellow=bill done (CONVERTED), default=ready
-    const getRoomKOTStatus = (item: any): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
+    const getItemKOTStatus = (item: any): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
         const itemId = String(item?.id || "");
-        const selectedHotelIdForFilter = currentHotelId || '';
+        const selectedHotelIdForFilter = String(currentHotelId || "");
+        const itemHotelId = String(item?.hotelId || selectedHotelIdForFilter || "");
 
-        // For table items, match by table composite key
-        const roomKOTs = allKOTs.filter((kot: any) => {
-            const orderRoomId = kot?.order?.roomId || kot?.roomId;
-            const kotHotelId = kot?.hotelId || '';
-            if (item?.isTable) return false; // Tables use roomStatuses only
-            if (!orderRoomId) return false;
+        const itemKOTs = allKOTs.filter((kot: any) => {
+            const orderRoomId = String(kot?.order?.roomId || kot?.roomId || "");
+            const kotTableNumber = String(kot?.order?.tableNumber || kot?.tableNumber || "").trim();
+            const kotHotelId = String(kot?.hotelId || "");
+
             if (selectedHotelIdForFilter && kotHotelId !== selectedHotelIdForFilter) return false;
+            if (itemHotelId && kotHotelId !== itemHotelId) return false;
+
+            if (item?.isTable) {
+                const itemTableNumber = String(item.tableId || item.roomNumber || "").trim();
+                return kotTableNumber === itemTableNumber;
+            }
+
             return orderRoomId === itemId;
         });
 
-        const hasOpenKOT = roomKOTs.some((k: any) => String(k.status || '').toUpperCase() === 'OPEN');
-        const hasConvertedKOT = roomKOTs.some((k: any) => String(k.status || '').toUpperCase() === 'CONVERTED');
+        const hasOpenKOT = itemKOTs.some((k: any) => String(k.status || '').toUpperCase() === 'OPEN');
+        const hasConvertedKOT = itemKOTs.some((k: any) => String(k.status || '').toUpperCase() === 'CONVERTED');
+
+        if (item?.isTable) {
+            const tableNumber = String(item.tableId || item.roomNumber || "").trim();
+            const tableHotelId = String(item.hotelId || selectedHotelIdForFilter || "");
+            const cleanedKey = getTableCleanKey(tableHotelId, tableNumber);
+            const isMarkedCleaned = cleanedTableKeys.includes(cleanedKey);
+            if (isMarkedCleaned) return 'FREE';
+            if (hasOpenKOT) return 'ACTIVE_KOT';
+            if (!hasOpenKOT && hasConvertedKOT && !isMarkedCleaned) return 'BILLED';
+            return 'FREE';
+        }
 
         if (hasOpenKOT) return 'ACTIVE_KOT';
         if (!hasOpenKOT && hasConvertedKOT) return 'BILLED';
@@ -343,10 +400,13 @@ export function RestaurantRoomSelector() {
 
     const getCardStatus = (item: any, overrideStatus?: string): 'ACTIVE_KOT' | 'BILLED' | 'FREE' => {
         const itemId = String(item?.id || "");
-        // Prefer KOT-derived status for rooms (more accurate than polled DB status)
-        // Fall back to polled roomStatuses for tables and when no KOT data
-        const kotStatus = !item?.isTable ? getRoomKOTStatus(item) : 'FREE';
+        // Both room + table cards should strictly follow KOT lifecycle:
+        // OPEN -> red, CONVERTED -> yellow, no KOT -> default.
+        const kotStatus = getItemKOTStatus(item);
+        if (item?.isTable) return kotStatus;
         if (kotStatus !== 'FREE') return kotStatus;
+
+        // Fallback for room cards.
         return (overrideStatus || roomStatuses[itemId] || 'FREE') as 'ACTIVE_KOT' | 'BILLED' | 'FREE';
     };
 
@@ -384,44 +444,84 @@ export function RestaurantRoomSelector() {
     };
 
     const handleConfirmCleaned = async () => {
-        const roomId = roomToClean?.id;
-        if (!roomId) {
+        const itemId = String(roomToClean?.id || "");
+        if (!itemId) {
             setShowCleanConfirm(false);
             setRoomToClean(null);
             return;
         }
 
+        const isTable = !!roomToClean?.isTable;
+        const currentHotelIdForApi = roomToClean?.hotelId || currentHotelId;
+        const tableNumber = String(roomToClean?.tableId || roomToClean?.roomNumber || "").trim();
+
+        // Always reset UI state immediately so the card returns to default color.
+        setRoomStatuses(prev => ({ ...prev, [itemId]: 'FREE' }));
+        setAllKOTs(prev => prev.filter((k: any) => {
+            const kotRoomId = String(k?.order?.roomId || k?.roomId || "");
+            const kotTableNumber = String(k?.order?.tableNumber || k?.tableNumber || "").trim();
+            const kotHotelId = String(k?.hotelId || "");
+            const targetHotelId = String(currentHotelIdForApi || "");
+
+            if (isTable) {
+                return !(kotTableNumber === tableNumber && (!targetHotelId || kotHotelId === targetHotelId));
+            }
+            return kotRoomId !== itemId;
+        }));
+
         try {
-            const currentHotelIdForApi = roomToClean.hotelId || currentHotelId;
+            if (!isTable) {
+                // Clear room DB status for room cards only.
+                await api.put(`/restaurant/rooms/${itemId}/clear-status`, { hotelId: currentHotelIdForApi });
+                // Best-effort server cleanup of converted KOTs for this room.
+                await api.patch('/restaurant/kots/clear-room', {
+                    roomId: itemId,
+                    hotelId: currentHotelIdForApi,
+                }).catch((err) => {
+                    console.warn('[clear-room KOTs]', err?.response?.data?.error || err.message);
+                });
+            } else {
+                // Persist cleaned table state in local storage to survive refresh even if backend
+                // does not support table clear for converted KOTs.
+                const cleanKey = getTableCleanKey(String(currentHotelIdForApi || ""), tableNumber);
+                if (!cleanedTableKeys.includes(cleanKey)) {
+                    saveCleanedTableKeys([...cleanedTableKeys, cleanKey]);
+                }
 
-            // Clear room DB status
-            await api.put(`/restaurant/rooms/${roomId}/clear-status`, { hotelId: currentHotelIdForApi });
+                // Cancel any OPEN KOTs for this table using DELETE (same as KOTs page "Cancel KOT").
+                const targetHotelId = String(currentHotelIdForApi || "");
+                const openTableKots = allKOTs.filter((k: any) => {
+                    const kotTableNumber = String(k?.order?.tableNumber || k?.tableNumber || "").trim();
+                    const kotHotelId = String(k?.hotelId || "");
+                    const kotStatus = String(k?.status || "").toUpperCase();
+                    const tableMatches = kotTableNumber === tableNumber;
+                    const hotelMatches = !targetHotelId || kotHotelId === targetHotelId;
+                    return kotStatus === "OPEN" && tableMatches && hotelMatches;
+                });
 
-            // Added: also cancel CONVERTED KOTs for this room so card goes back to default/blue
-            await api.patch('/restaurant/kots/clear-room', {
-                roomId,
-                hotelId: currentHotelIdForApi,
-            }).catch((err) => {
-                // Non-blocking — log but don't fail the overall clean
-                console.warn('[clear-room KOTs]', err?.response?.data?.error || err.message);
-            });
-
-            // Optimistically update local state
-            setRoomStatuses(prev => ({ ...prev, [roomId]: 'FREE' }));
-            // Also remove the CONVERTED KOTs from local list so the card turns blue immediately
-            setAllKOTs(prev => prev.filter((k: any) => {
-                const kotRoomId = k?.order?.roomId || k?.roomId;
-                return kotRoomId !== roomId;
-            }));
-            toast.success("Room marked as cleaned");
+                if (openTableKots.length > 0) {
+                    const headers: any = {};
+                    if (currentHotelIdForApi) headers["X-Hotel-ID"] = currentHotelIdForApi;
+                    const results = await Promise.allSettled(
+                        openTableKots.map((k: any) => api.delete(`/restaurant/kots/${k.id}`, { headers }))
+                    );
+                    const failed = results.filter((r) => r.status === "rejected").length;
+                    if (failed > 0) console.warn(`[table-clean] failed to delete ${failed}/${openTableKots.length} OPEN KOTs`);
+                }
+            }
+            // Sync with server after clean so status persists across refreshes.
+            await Promise.all([fetchRoomAndKotData(), fetchRoomStatuses()]);
+            toast.success(isTable ? "Table marked as cleaned" : "Room marked as cleaned");
         } catch (err) {
-            console.error("Failed to clear room status:", err);
-            toast.error("Failed to clear room status");
+            console.error("Failed to clear room/table status:", err);
+            // UI already reset to FREE to keep flow smooth; backend sync can recover on next refresh.
+            toast.error("Cleaned locally, but server update failed");
         } finally {
             setShowCleanConfirm(false);
             setRoomToClean(null);
         }
     };
+
 
     const handleCancelCleaned = () => {
         setShowCleanConfirm(false);

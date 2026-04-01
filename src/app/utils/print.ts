@@ -63,14 +63,7 @@ export function printHtml(html: string) {
     finalHtml = errorScript + html;
   }
 
-  // Electron: use IPC
-  if (typeof window !== 'undefined' &&
-    (window as any).electronAPI?.printHtml) {
-    (window as any).electronAPI.printHtml(finalHtml);
-    return;
-  }
-
-  // Browser fallback
+  // Browser print
   const w = window.open('about:blank', '_blank');
   if (!w) return;
   w.document.write(finalHtml);

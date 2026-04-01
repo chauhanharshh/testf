@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { X, Save, Calculator, User, Home, Receipt } from "lucide-react";
 import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency } from "../utils/format";
+import { calculateRoomTax } from "../utils/tax";
 import { toast } from "sonner";
 
 interface EditInvoiceModalProps {
@@ -38,11 +39,11 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
     children: invoice.children || invoice.bill?.booking?.children || 0,
 
     // Billing Overrides
-    roomRent: Number(invoice.roomRent || invoice.bill?.roomCharges || 0),
-    otherCharges: Number(invoice.otherCharges || invoice.bill?.restaurantCharges || 0),
-    miscCharges: Number(invoice.miscCharges || invoice.bill?.miscCharges || 0),
-    advancePaid: Number(invoice.advancePaid || invoice.bill?.booking?.advanceAmount || 0),
-    discount: Number(invoice.discount || 0),
+    roomRent: String(Number(invoice.roomRent || invoice.bill?.roomCharges || 0) || ""),
+    otherCharges: String(Number(invoice.otherCharges || invoice.bill?.restaurantCharges || 0) || ""),
+    miscCharges: String(Number(invoice.miscCharges || invoice.bill?.miscCharges || 0) || ""),
+    advancePaid: String(Number(invoice.advancePaid || invoice.bill?.booking?.advanceAmount || 0) || ""),
+    discount: String(Number(invoice.discount || 0) || ""),
     remarks: invoice.remarks || "",
 
     // Totals (managed/calculated)
@@ -53,17 +54,43 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
     paymentMethod: invoice.paymentMethod || invoice.modeOfPayment || "CASH",
   });
 
+  const round2 = (v: number) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+  const num = (v: any) => (v === "" || v === null || v === undefined ? 0 : Number(v));
+  const formatMoney2 = (amount: number) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Number.isFinite(amount) ? amount : 0);
+
+  const computeNights = (checkInDate: string, checkOutDate: string) => {
+    try {
+      if (!checkInDate || !checkOutDate) return 1;
+      const inD = new Date(`${checkInDate}T00:00:00`);
+      const outD = new Date(`${checkOutDate}T00:00:00`);
+      const diff = Math.round((outD.getTime() - inD.getTime()) / (1000 * 60 * 60 * 24));
+      return Math.max(1, Number.isFinite(diff) ? diff : 1);
+    } catch {
+      return 1;
+    }
+  };
+
   // Re-calculate totals whenever billing fields change
   useEffect(() => {
-    const subtotal = formData.roomRent + formData.otherCharges + formData.miscCharges;
-    
-    // Calculate GST (12% of Room Rent)
-    const gstTotal = formData.roomRent * 0.12;
-    const cgst = gstTotal / 2;
-    const sgst = gstTotal / 2;
-    
-    const totalAmount = subtotal + gstTotal;
-    const netPayable = totalAmount - formData.discount - formData.advancePaid;
+    const nights = computeNights(formData.checkInDate, formData.checkOutDate);
+    const roomRentTotal = round2(num(formData.roomRent));
+    const subtotal = round2(roomRentTotal + round2(num(formData.otherCharges)) + round2(num(formData.miscCharges)));
+
+    // GST slab based on per-day room rent (₹0–7500 => 5%, >7500 => 18%)
+    const dailyRent = nights > 0 ? roomRentTotal / nights : roomRentTotal;
+    const tax = calculateRoomTax(dailyRent, nights);
+    const cgst = round2(tax.cgstAmount);
+    const sgst = round2(tax.sgstAmount);
+    const gstTotal = round2(cgst + sgst);
+
+    const totalAmount = round2(subtotal + gstTotal);
+    const netPayable = round2(totalAmount - round2(num(formData.discount)) - round2(num(formData.advancePaid)));
 
     setFormData(prev => ({
       ...prev,
@@ -72,21 +99,41 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
       totalAmount,
       netPayable
     }));
-  }, [formData.roomRent, formData.otherCharges, formData.miscCharges, formData.discount, formData.advancePaid]);
+  }, [
+    formData.checkInDate,
+    formData.checkOutDate,
+    formData.roomRent,
+    formData.otherCharges,
+    formData.miscCharges,
+    formData.discount,
+    formData.advancePaid
+  ]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'number' ? Number(value) : value
+      [name]: type === 'number' ? value : value
     }));
   };
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await updateInvoice(invoice.id, {
+      const payload = {
         ...formData,
+        roomRent: num(formData.roomRent),
+        otherCharges: num(formData.otherCharges),
+        miscCharges: num(formData.miscCharges),
+        advancePaid: num(formData.advancePaid),
+        discount: num(formData.discount),
+        cgst: round2(num(formData.cgst)),
+        sgst: round2(num(formData.sgst)),
+        totalAmount: round2(num(formData.totalAmount)),
+        netPayable: round2(num(formData.netPayable)),
+      };
+      await updateInvoice(invoice.id, {
+        ...payload,
         paymentMethod: formData.paymentMethod,
         modeOfPayment: formData.paymentMethod,
         isModified: true,
@@ -281,21 +328,42 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
             <div className="flex flex-col md:flex-row gap-4 pt-4 border-t border-gray-200 items-end justify-between">
               <div className="flex gap-6">
                 <div>
-                    <p className="text-[10px] font-bold text-gray-500 uppercase">CGST (6%)</p>
-                    <p className="text-lg font-bold text-gray-800">{formatCurrency(formData.cgst)}</p>
+                    <p className="text-[10px] font-bold text-gray-500 uppercase">
+                      CGST ({(() => {
+                        const nights = computeNights(formData.checkInDate, formData.checkOutDate);
+                        const daily = nights > 0 ? (num(formData.roomRent) / nights) : num(formData.roomRent);
+                        const tax = calculateRoomTax(daily, nights);
+                        return tax.cgstRate;
+                      })()}%)
+                    </p>
+                    <p className="text-lg font-bold text-gray-800">{formatMoney2(formData.cgst)}</p>
                 </div>
                 <div>
-                    <p className="text-[10px] font-bold text-gray-500 uppercase">SGST (6%)</p>
-                    <p className="text-lg font-bold text-gray-800">{formatCurrency(formData.sgst)}</p>
+                    <p className="text-[10px] font-bold text-gray-500 uppercase">
+                      SGST ({(() => {
+                        const nights = computeNights(formData.checkInDate, formData.checkOutDate);
+                        const daily = nights > 0 ? (num(formData.roomRent) / nights) : num(formData.roomRent);
+                        const tax = calculateRoomTax(daily, nights);
+                        return tax.sgstRate;
+                      })()}%)
+                    </p>
+                    <p className="text-lg font-bold text-gray-800">{formatMoney2(formData.sgst)}</p>
                 </div>
                 <div>
-                    <p className="text-[10px] font-bold text-gray-500 uppercase">GST Total (12%)</p>
-                    <p className="text-lg font-bold text-slate-600">{formatCurrency(formData.cgst + formData.sgst)}</p>
+                    <p className="text-[10px] font-bold text-gray-500 uppercase">
+                      GST Total ({(() => {
+                        const nights = computeNights(formData.checkInDate, formData.checkOutDate);
+                        const daily = nights > 0 ? (num(formData.roomRent) / nights) : num(formData.roomRent);
+                        const tax = calculateRoomTax(daily, nights);
+                        return tax.rate;
+                      })()}%)
+                    </p>
+                    <p className="text-lg font-bold text-slate-600">{formatMoney2(round2(num(formData.cgst) + num(formData.sgst)))}</p>
                 </div>
               </div>
               <div className="bg-slate-900 px-6 py-4 rounded-none text-right md:min-w-[240px]">
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Net Payable (Auto)</p>
-                <p className="text-3xl font-black text-white">{formatCurrency(formData.netPayable)}</p>
+                <p className="text-3xl font-black text-white">{formatMoney2(formData.netPayable)}</p>
               </div>
             </div>
           </div>

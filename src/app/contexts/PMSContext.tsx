@@ -1644,12 +1644,15 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   const updateKOT = async (id: string, updates: any) => {
     const res = await api.put(`/restaurant/kots/${id}`, updates);
     const updatedKOT = res.data?.data;
+    // Identify which hotel this KOT belongs to for a scoped refresh
+    const kotHotelId = updatedKOT?.hotelId || updates?.hotelId || currentHotelId || undefined;
     setRestaurantKOTs((prev) => {
       const exists = prev.some((k) => k.id === id);
       if (!exists) return updatedKOT ? [...prev, updatedKOT] : prev;
       return prev.map((k) => (k.id === id ? { ...k, ...updates, ...(updatedKOT || {}) } : k));
     });
-    await refreshRestaurantKOTs();
+    // Fix 2.2: pass hotelId so refresh only overwrites the correct hotel's KOTs
+    await refreshRestaurantKOTs(undefined, kotHotelId);
   };
 
   const deleteKOT = async (id: string, hotelId?: string) => {
@@ -1657,7 +1660,8 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     if (hotelId) headers["X-Hotel-ID"] = hotelId;
     await api.delete(`/restaurant/kots/${id}`, { headers });
     setRestaurantKOTs((prev) => prev.filter((k) => k.id !== id));
-    await refreshRestaurantKOTs();
+    // Fix 2.3: pass hotelId so refresh only overwrites the correct hotel's KOTs
+    await refreshRestaurantKOTs(undefined, hotelId || currentHotelId || undefined);
   };
 
   const convertKOTToInvoice = async (kotId: string, hotelId?: string) => {
@@ -1947,7 +1951,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         updateTable,
         deleteTable,
 
-        restaurantExpenses: expenses.filter((e) => e.category === "Restaurant"),
+        restaurantExpenses: expenses.filter((e) => String(e.category || '').toLowerCase() === 'restaurant'),
         addRestaurantExpense,
         updateRestaurantExpense,
         deleteRestaurantExpense,

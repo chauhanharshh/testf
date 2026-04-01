@@ -884,35 +884,13 @@ export function RestaurantPOS() {
         setBillToPreview(invoice);
         toast.success(`Bill ${invoice.invoiceNumber} generated!`);
         
-        // Finalize Billed Status in localStorage for persistence
+        // Fix 4.1: Finalize Billed Status — reliance on localStorage is now removed.
         const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
         if (targetRoomId) {
-          // 1. Update billedRooms array
-          const rawBilled = localStorage.getItem("billedRooms") || "[]";
-          try {
-            const billedArr = JSON.parse(rawBilled);
-            if (Array.isArray(billedArr) && !billedArr.includes(targetRoomId)) {
-              billedArr.push(targetRoomId);
-              localStorage.setItem("billedRooms", JSON.stringify(billedArr));
-            }
-          } catch (e) {
-            localStorage.setItem("billedRooms", JSON.stringify([targetRoomId]));
-          }
-
-          // 2. Update billedItems map
-          const rawItems = localStorage.getItem("billedItems") || "{}";
-          try {
-            const itemsMap = JSON.parse(rawItems);
-            itemsMap[targetRoomId] = true;
-            localStorage.setItem("billedItems", JSON.stringify(itemsMap));
-          } catch (e) {
-            localStorage.setItem("billedItems", JSON.stringify({ [targetRoomId]: true }));
-          }
-
-          // 3. Notify other components
           window.dispatchEvent(new CustomEvent('restaurant:billed-rooms-updated'));
+          window.dispatchEvent(new CustomEvent('restaurant:kots-updated'));
           
-          // 4. Optimistic UI Update for immediate color change
+          // Optimistic UI Update for immediate color change
           window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
             detail: { roomId: targetRoomId, status: 'BILLED' } 
           }));
@@ -1023,9 +1001,8 @@ export function RestaurantPOS() {
   const printThermalKOT = async (kot: any) => {
     try {
       setIsProcessing(true); // Use isProcessing for saving/printing
-      const isElectronPrint = Boolean((window as any).electronAPI?.printHtml);
-      const reservedPrintWindow = !isElectronPrint ? window.open("about:blank", "_blank") : null;
-      if (!isElectronPrint && !reservedPrintWindow) {
+    const reservedPrintWindow = window.open("about:blank", "_blank");
+      if (!reservedPrintWindow) {
         toast.error("Popup blocked. Please allow popups to print KOT.");
         return;
       }
@@ -1251,9 +1228,7 @@ export function RestaurantPOS() {
             // Ignore close errors for stricter popup policies.
           }
         }, 3000);
-      } else {
-        printHtml(html);
-      }
+      } // reservedPrintWindow is always truthy; guard above ensures this
 
       setShowKOTPreview(false);
       resetPOS();
@@ -1527,18 +1502,9 @@ export function RestaurantPOS() {
                       room => {
                         const roomHId = room.hotelId || selectedHotelId;
                         const normRoomHotelId = normalize(roomHId);
-                        // Debug log for normalization
-                        console.log('[DEBUG] Comparing normalized hotelIds:', {
-                          roomId: room.id,
-                          roomHotelId: room.hotelId,
-                          selectedHotelId,
-                          normRoomHotelId,
-                          normSelectedHotelId
-                        });
                         return normRoomHotelId === normSelectedHotelId;
                       }
                     );
-                    console.log('[DEBUG] Room dropdown roomsToDisplay:', roomsToDisplay);
                     return roomsToDisplay.map((r) => {
                       const currentBooking = r.bookings?.find((b: any) => b.status === "checked_in") || checkedInRooms.find(cr => cr.id === r.id)?.bookings?.find((b: any) => b.status === "checked_in");
                       const guestDisplay = currentBooking?.guest?.name || "Vacant";

@@ -10,6 +10,7 @@ import { QRScannerModal } from "../components/QRScannerModal";
 import { QRScanResultModal } from "../components/QRScanResultModal";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import api from "../services/api";
+import { LicenseFooter } from "../components/LicenseFooter";
 
 interface AppLayoutProps {
   title: string;
@@ -211,6 +212,7 @@ export function AppLayout({
           style={{
             background: "var(--background)",
             padding: isMobile ? "12px" : "24px",
+            paddingBottom: "80px", // space for license footer
           }}
         >
           {children}
@@ -228,6 +230,8 @@ export function AppLayout({
         onClose={() => setScannedBooking(null)}
         booking={scannedBooking}
       />
+
+      <LicenseFooter />
     </div>
   );
 }

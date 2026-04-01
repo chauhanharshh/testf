@@ -40,6 +40,7 @@ interface LicenseRow {
   statusLabel: string;
   devices: number;
   daysLeft?: number;
+  isTrialPeriod?: boolean;
 }
 
 interface DeviceRow {
@@ -99,7 +100,7 @@ export function LicenseManagement() {
   const [error, setError] = useState("");
 
   const [selectedAdminId, setSelectedAdminId] = useState("");
-  const [planType, setPlanType] = useState<"monthly" | "annual">("monthly");
+  const [planType, setPlanType] = useState<"monthly" | "annual" | "trial">("monthly");
   const [durationMonths, setDurationMonths] = useState(1);
   const [amount, setAmount] = useState("");
   const [creating, setCreating] = useState(false);
@@ -108,6 +109,7 @@ export function LicenseManagement() {
   const [extendOpen, setExtendOpen] = useState(false);
   const [extendRow, setExtendRow] = useState<LicenseRow | null>(null);
   const [extendMonths, setExtendMonths] = useState(1);
+  const [extendDays, setExtendDays] = useState(10);
   const [extendAmount, setExtendAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [extendNotes, setExtendNotes] = useState("");
@@ -209,9 +211,13 @@ export function LicenseManagement() {
     const base = new Date(extendRow.expiryDate);
     const now = new Date();
     const from = base > now ? base : now;
-    from.setMonth(from.getMonth() + extendMonths);
+    if (extendRow.isTrialPeriod) {
+      from.setDate(from.getDate() + extendDays);
+    } else {
+      from.setMonth(from.getMonth() + extendMonths);
+    }
     return formatDate(from.toISOString());
-  }, [extendMonths, extendRow]);
+  }, [extendMonths, extendDays, extendRow]);
 
   const confirmExtend = async () => {
     if (!extendRow) return;
@@ -221,7 +227,8 @@ export function LicenseManagement() {
     try {
       const res = await api.post("/license/extend", {
         licenseId: extendRow.id,
-        extendMonths,
+        extendMonths: extendRow.isTrialPeriod ? undefined : extendMonths,
+        extendDays: extendRow.isTrialPeriod ? extendDays : undefined,
         amount: Number(extendAmount || 0),
         paymentMethod,
         notes: extendNotes || null,
@@ -353,30 +360,37 @@ export function LicenseManagement() {
                 <label className="block text-sm text-gray-700 mb-1">Plan</label>
                 <select
                   value={planType}
-                  onChange={(e) => setPlanType(e.target.value as "monthly" | "annual")}
+                  onChange={(e) => setPlanType(e.target.value as any)}
                   className="w-full rounded-lg border border-[#E5E1DA] px-3 py-2 outline-none focus:border-[#C6A75E]"
                 >
                   <option value="monthly">Monthly</option>
                   <option value="annual">Annual</option>
+                  <option value="trial">Trial (10 Days)</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm text-gray-700 mb-2">Duration</label>
-                <div className="flex flex-wrap gap-2">
-                  {[1, 3, 6, 12].map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setDurationMonths(m)}
-                      className={`px-3 py-1.5 rounded-lg text-sm border ${durationMonths === m
-                        ? "bg-[#C6A75E] text-white border-[#C6A75E]"
-                        : "bg-white text-gray-700 border-[#E5E1DA]"
-                        }`}
-                    >
-                      {m} Month{m > 1 ? "s" : ""}
-                    </button>
-                  ))}
-                </div>
+                {planType === "trial" ? (
+                  <div className="px-3 py-1.5 rounded-lg text-sm border bg-[#f8f1e3] text-[#7a5c00] border-[#C6A75E] w-fit font-medium">
+                    10 Days (Fixed)
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {[1, 3, 6, 12].map((m) => (
+                      <button
+                        key={m}
+                        onClick={() => setDurationMonths(m)}
+                        className={`px-3 py-1.5 rounded-lg text-sm border ${durationMonths === m
+                          ? "bg-[#C6A75E] text-white border-[#C6A75E]"
+                          : "bg-white text-gray-700 border-[#E5E1DA]"
+                          }`}
+                      >
+                        {m} Month{m > 1 ? "s" : ""}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -455,7 +469,10 @@ export function LicenseManagement() {
                         <tr key={row.id} className="border-t border-[#EFE8DC]">
                           <td className="px-4 py-3 text-sm text-gray-800">{row.adminName || "-"}{row.adminUsername ? ` (@${row.adminUsername})` : ""}</td>
                           <td className="px-4 py-3 text-sm text-gray-700 font-medium">{row.licenseKey}</td>
-                          <td className="px-4 py-3 text-sm text-gray-700 capitalize">{row.planType}</td>
+                          <td className="px-4 py-3 text-sm text-gray-700">
+                            <span className="capitalize">{row.planType}</span>
+                            {row.isTrialPeriod && <span className="ml-1 text-[10px] bg-blue-100 text-blue-600 px-1 rounded font-bold uppercase">Trial</span>}
+                          </td>
                           <td className="px-4 py-3 text-sm text-gray-700">{formatDate(row.startDate)}</td>
                           <td className="px-4 py-3 text-sm text-gray-700">{formatDate(row.expiryDate)}</td>
                           <td className="px-4 py-3 text-sm">
@@ -466,9 +483,9 @@ export function LicenseManagement() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
                                 onClick={() => openExtend(row)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5E1DA] hover:bg-[#f9f7f3]"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E5E1DA] hover:bg-[#f9f7f3] ${row.isTrialPeriod ? 'bg-blue-50 border-blue-200 text-blue-700' : ''}`}
                               >
-                                <CalendarClock className="w-3.5 h-3.5" /> Extend
+                                <CalendarClock className="w-3.5 h-3.5" /> {row.isTrialPeriod ? 'Extend Trial' : 'Extend'}
                               </button>
                               <button
                                 onClick={() => openView(row, "devices")}
@@ -511,21 +528,36 @@ export function LicenseManagement() {
               <p className="text-sm text-gray-700">Current Expiry: <span className="font-semibold">{formatDate(extendRow.expiryDate)}</span></p>
 
               <div>
-                <label className="block text-sm text-gray-700 mb-2">Extend by</label>
-                <div className="flex flex-wrap gap-2">
-                  {[1, 3, 6, 12].map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setExtendMonths(m)}
-                      className={`px-3 py-1.5 rounded-lg text-sm border ${extendMonths === m
-                        ? "bg-[#C6A75E] text-white border-[#C6A75E]"
-                        : "bg-white text-gray-700 border-[#E5E1DA]"
-                        }`}
-                    >
-                      {m} Month{m > 1 ? "s" : ""}
-                    </button>
-                  ))}
-                </div>
+                <label className="block text-sm text-gray-700 mb-2">
+                  {extendRow.isTrialPeriod ? "Extend by (Days)" : "Extend by (Months)"}
+                </label>
+                {extendRow.isTrialPeriod ? (
+                  <div className="flex items-center rounded-lg border border-[#E5E1DA] px-3 py-2">
+                    <input
+                      value={extendDays}
+                      onChange={(e) => setExtendDays(Number(e.target.value))}
+                      type="number"
+                      className="w-full outline-none"
+                      placeholder="Enter number of days"
+                    />
+                    <span className="text-gray-400 ml-2 text-xs">Days</span>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {[1, 3, 6, 12].map((m) => (
+                      <button
+                        key={m}
+                        onClick={() => setExtendMonths(m)}
+                        className={`px-3 py-1.5 rounded-lg text-sm border ${extendMonths === m
+                          ? "bg-[#C6A75E] text-white border-[#C6A75E]"
+                          : "bg-white text-gray-700 border-[#E5E1DA]"
+                          }`}
+                      >
+                        {m} Month{m > 1 ? "s" : ""}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>

@@ -24,6 +24,9 @@ interface AuthContextType {
   // Derived convenience flag
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  licenseExpiryDate: string | null;
+  licenseStatus: string | null;
+  isTrialPeriod: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -33,6 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [currentHotelId, setCurrentHotelIdState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [licenseExpiryDate, setLicenseExpiryDate] = useState<string | null>(null);
+  const [licenseStatus, setLicenseStatus] = useState<string | null>(null);
+  const [isTrialPeriod, setIsTrialPeriod] = useState(false);
 
   // On mount, restore session from localStorage
   useEffect(() => {
@@ -50,6 +56,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
   }, []);
+
+  const isAdmin = user?.role === "admin";
+  const isSuperAdmin = user?.role === "super_admin";
+
+  // Fetch license info for warning footer
+  useEffect(() => {
+    if (!user || !token || isSuperAdmin) {
+      setLicenseExpiryDate(null);
+      setLicenseStatus(null);
+      setIsTrialPeriod(false);
+      return;
+    }
+
+    const fetchLicense = async () => {
+      try {
+        const adminId = user.role === 'admin' ? user.id : user.hotel?.adminId;
+        if (!adminId) return;
+
+        const res = await api.get(`/license/admin/${adminId}`);
+        const data = res.data?.data || res.data;
+        if (data) {
+           setLicenseExpiryDate(data.expiryDate || null);
+           setLicenseStatus(data.status || null);
+           setIsTrialPeriod(!!data.isTrialPeriod);
+         }
+      } catch (err) {
+        console.error("Failed to fetch license info:", err);
+      }
+    };
+
+    fetchLicense();
+  }, [user, token, isSuperAdmin]);
 
   const login = async (username: string, password: string): Promise<void> => {
     const response = await api.post("/auth/login", { username, password });
@@ -159,9 +197,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const isAdmin = user?.role === "admin";
-  const isSuperAdmin = user?.role === "super_admin";
-
   return (
     <AuthContext.Provider
       value={{
@@ -175,6 +210,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCurrentHotelId,
         isAdmin,
         isSuperAdmin,
+        licenseExpiryDate,
+        licenseStatus,
+        isTrialPeriod,
       }}
     >
       {children}
