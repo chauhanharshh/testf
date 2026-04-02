@@ -21,7 +21,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' http: https: tauri: asset: data: blob: ws: wss:",
+      "dangerousDisableAssetCspModification": false
     }
   },
   "bundle": {
