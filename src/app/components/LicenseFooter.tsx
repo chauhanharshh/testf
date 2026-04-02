@@ -2,7 +2,11 @@ import React, { useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { AlertTriangle, XCircle, Info } from "lucide-react";
 
-export function LicenseFooter() {
+interface LicenseFooterProps {
+  left?: string | number;
+}
+
+export function LicenseFooter({ left = 0 }: LicenseFooterProps) {
   const { licenseExpiryDate, isSuperAdmin, user, isTrialPeriod } = useAuth();
 
   const licenseData = useMemo(() => {
@@ -62,7 +66,7 @@ export function LicenseFooter() {
       style={{
         position: "fixed",
         bottom: 0,
-        left: 0,
+        left: left,
         right: 0,
         zIndex: 9999,
         height: "48px",

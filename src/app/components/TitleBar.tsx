@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
-
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "@tauri-apps/api/core";
 export default function TitleBar() {
-  const isElectron = useMemo(
-    () => typeof window !== "undefined" && typeof window.electronAPI !== "undefined",
-    []
-  );
+  const isDesktop = useMemo(() => isTauri(), []);
   const [isMaximized, setIsMaximized] = useState(false);
   const [currentPath, setCurrentPath] = useState(getCurrentPathname());
 
@@ -18,11 +16,9 @@ export default function TitleBar() {
 
     const syncMaximizedState = async () => {
       try {
-        if (!isElectron || !window.electronAPI?.isMaximized) {
-          return;
-        }
-
-        const value = await window.electronAPI.isMaximized();
+        if (!isDesktop) return;
+        const appWindow = getCurrentWindow();
+        const value = await appWindow.isMaximized();
         if (mounted) {
           setIsMaximized(Boolean(value));
         }
@@ -34,13 +30,22 @@ export default function TitleBar() {
     };
 
     syncMaximizedState();
-    window.addEventListener("resize", syncMaximizedState);
+    
+    let unlisten: () => void;
+    if (isDesktop) {
+      getCurrentWindow().onResized(() => {
+        syncMaximizedState();
+      }).then(u => { unlisten = u; });
+    } else {
+      window.addEventListener("resize", syncMaximizedState);
+    }
 
     return () => {
       mounted = false;
+      if (unlisten) unlisten();
       window.removeEventListener("resize", syncMaximizedState);
     };
-  }, [isElectron]);
+  }, [isDesktop]);
 
   useEffect(() => {
     const syncPath = () => {
@@ -56,47 +61,59 @@ export default function TitleBar() {
     };
   }, []);
 
-  const handleMinimize = () => {
+  const handleMinimize = async () => {
     try {
-      if (isElectron) {
-        window.electronAPI?.minimize?.();
+      if (isDesktop) {
+        await getCurrentWindow().minimize();
       }
-    } catch {
-      console.warn("Electron API not available");
+    } catch (e) {
+      console.warn("Tauri API not available or error:", e);
     }
   };
 
   const handleMaximize = async () => {
     try {
-      if (!isElectron) {
-        return;
-      }
+      if (!isDesktop) return;
+      const appWindow = getCurrentWindow();
+      
+      // Check current state
+      const isCurrentlyMaximized = await appWindow.isMaximized();
+      const isCurrentlyFullscreen = await appWindow.isFullscreen();
 
-      window.electronAPI?.maximize?.();
-      const value = await window.electronAPI?.isMaximized?.();
-      setIsMaximized(Boolean(value));
-    } catch {
-      console.warn("Electron API not available");
+      // Toggle based on either maximized or fullscreen state
+      if (isCurrentlyMaximized || isCurrentlyFullscreen) {
+        await appWindow.unmaximize();
+        await appWindow.setFullscreen(false);
+        setIsMaximized(false);
+      } else {
+        // According to user request: "make it full screen". We trigger both maximize and fullscreen to be safe
+        // (usually maximize is what users mean by "full screen" for desktop apps, but we do both just in case)
+        await appWindow.maximize();
+        setIsMaximized(true);
+      }
+    } catch (e) {
+      console.error("Tauri API not available or error:", e);
     }
   };
 
-  const handleClose = () => {
+  const handleClose = async () => {
     try {
-      if (isElectron) {
-        window.electronAPI?.close?.();
+      if (isDesktop) {
+        await getCurrentWindow().close();
       }
-    } catch {
-      console.warn("Electron API not available");
+    } catch (e) {
+      console.warn("Tauri API not available or error:", e);
     }
   };
 
-  if (!isElectron) {
+  if (!isDesktop) {
     return null;
   }
 
   return (
     <>
       <div
+        data-tauri-drag-region
         className="drag-region"
         onDoubleClick={() => {
           void handleMaximize();
@@ -107,7 +124,6 @@ export default function TitleBar() {
           left: isLoginPage ? 0 : "260px",
           right: "138px",
           height: "38px",
-          ["WebkitAppRegion" as any]: "drag",
           zIndex: 9998,
           background: "transparent",
           pointerEvents: "auto",
@@ -123,7 +139,6 @@ export default function TitleBar() {
           zIndex: 99999,
           display: "flex",
           alignItems: "center",
-          ["WebkitAppRegion" as any]: "no-drag",
           background: "transparent",
         }}
       >

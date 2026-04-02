@@ -233,7 +233,7 @@ export function AppLayout({
         booking={scannedBooking}
       />
 
-      <LicenseFooter />
+      <LicenseFooter left={isMobile ? 0 : (sidebarCollapsed ? 64 : 260)} />
     </div>
   );
 }
