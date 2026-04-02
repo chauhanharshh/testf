@@ -1,18 +1,17 @@
-
 <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      <!-- Content Security Policy — defence in depth (primary CSP set in electron/main.cjs via response headers) -->
-      <meta http-equiv="Content-Security-Policy"
-            content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://187.127.141.56; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'self';" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <link rel="icon" type="image/webp" href="/images/logo_h4u.webp" />
-      <title>UTTARAKHAND HOTELS4U</title>
-    </head>
+<html lang="en">
 
-    <body>
-      <div id="root"></div>
-      <script type="module" src="/src/main.tsx"></script>
-    </body>
-  
+<head>
+  <meta charset="UTF-8" />
+  <!-- Content Security Policy — defence in depth (primary CSP set in electron/main.cjs via response headers) -->
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://187.127.141.56 https://187.127.141.56/api/v1 http://187.127.141.56 http://187.127.141.56/api/v1; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'self';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/webp" href="/images/logo_h4u.webp" />
+  <title>UTTARAKHAND HOTELS4U</title>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
