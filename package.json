@@ -1,6 +1,6 @@
 {
   "name": "hotels4u-pms",
-  "main": "electron/main.js",
+  "main": "electron/main.cjs",
   "homepage": "./",
   "productName": "PMS",
   "private": true,

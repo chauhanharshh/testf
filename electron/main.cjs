@@ -15,7 +15,7 @@ function createWindow() {
     autoHideMenuBar: true,
     icon: path.join(__dirname, '../assets/logo_h4u.ico'),
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: false, // allows API calls to VPS
