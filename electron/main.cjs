@@ -14,24 +14,24 @@ const API_ORIGIN = 'https://187.127.141.56';
 
 const CSP_DEV = [
   "default-src 'self'",
-  // Vite dev server needs eval() for hot-module-replacement
-  "script-src 'self' 'unsafe-eval' 'unsafe-inline' http://localhost:3000",
+  "script-src 'self' 'unsafe-eval' 'unsafe-inline' http://localhost:3000 https://accounts.google.com/gsi/client",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  `connect-src 'self' ${API_ORIGIN} http://localhost:3000 ws://localhost:3000`,
+  `connect-src 'self' ${API_ORIGIN} http://localhost:3000 ws://localhost:3000 https://accounts.google.com`,
   "img-src 'self' data: blob: https:",
+  "frame-src 'self' https://accounts.google.com",
   "object-src 'none'",
   "base-uri 'self'",
 ].join('; ');
 
 const CSP_PROD = [
   "default-src 'self'",
-  // Production build: no eval needed; inline styles are Vite-injected CSS-in-JS
-  "script-src 'self'",
+  "script-src 'self' https://accounts.google.com/gsi/client",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  `connect-src 'self' ${API_ORIGIN}`,
+  `connect-src 'self' ${API_ORIGIN} https://accounts.google.com`,
   "img-src 'self' data: blob: https:",
+  "frame-src 'self' https://accounts.google.com",
   "object-src 'none'",
   "base-uri 'self'",
 ].join('; ');
