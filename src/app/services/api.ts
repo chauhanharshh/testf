@@ -6,7 +6,7 @@ import config from "../../config";
 // Falls back to VITE_API_BASE_URL env var or localhost for dev
 // ──────────────────────────────────────────────────────────
 // Old Render URL: https://pms-backend-1j4y.onrender.com
-// New VPS URL: http://187.127.141.56
+// New VPS URL: https://187.127.141.56
 // Updated: API URL changed from Render to VPS
 function normalizeBaseUrl(url: string): string {
     // avoid trailing slash which can break some reverse proxies

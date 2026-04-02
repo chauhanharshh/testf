@@ -100,7 +100,7 @@ export function LicenseManagement() {
   const [error, setError] = useState("");
 
   const [selectedAdminId, setSelectedAdminId] = useState("");
-  const [planType, setPlanType] = useState<"monthly" | "annual" | "trial">("monthly");
+  const [planType, setPlanType] = useState<"monthly" | "annual" | "trial" | "trial_1day">("monthly");
   const [durationMonths, setDurationMonths] = useState(1);
   const [amount, setAmount] = useState("");
   const [creating, setCreating] = useState(false);
@@ -175,7 +175,7 @@ export function LicenseManagement() {
       const res = await api.post("/license/create", {
         adminId: selectedAdminId,
         planType,
-        durationMonths,
+        durationMonths: (planType === "trial" || planType === "trial_1day") ? 0 : durationMonths,
         amount: Number(amount || 0),
       });
       const created = res.data?.data;
@@ -366,14 +366,15 @@ export function LicenseManagement() {
                   <option value="monthly">Monthly</option>
                   <option value="annual">Annual</option>
                   <option value="trial">Trial (10 Days)</option>
+                  <option value="trial_1day">Trial (1 Day)</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm text-gray-700 mb-2">Duration</label>
-                {planType === "trial" ? (
+                {planType === "trial" || planType === "trial_1day" ? (
                   <div className="px-3 py-1.5 rounded-lg text-sm border bg-[#f8f1e3] text-[#7a5c00] border-[#C6A75E] w-fit font-medium">
-                    10 Days (Fixed)
+                    {planType === "trial_1day" ? "1 Day (Fixed)" : "10 Days (Fixed)"}
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">

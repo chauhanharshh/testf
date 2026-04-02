@@ -28,8 +28,9 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://187.127.141.56',
+        target: 'https://187.127.141.56',
         changeOrigin: true,
+        secure: false,  // allow self-signed cert on VPS
       },
     },
   },

@@ -211,7 +211,9 @@ export function AppLayout({
           className="flex-1 overflow-y-auto print:overflow-visible print:h-auto"
           style={{
             background: "var(--background)",
-            padding: isMobile ? "12px" : "24px",
+            paddingTop: isMobile ? "12px" : "24px",
+            paddingRight: isMobile ? "12px" : "24px",
+            paddingLeft: isMobile ? "12px" : "24px",
             paddingBottom: "80px", // space for license footer
           }}
         >
