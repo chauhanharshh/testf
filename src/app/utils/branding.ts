@@ -95,12 +95,12 @@ export function handleLogoImageError(event: { currentTarget: HTMLImageElement })
 
     // 2. If not on localhost or local fallback failed, try production fallback
     // Old Render URL: https://pms-backend-1j4y.onrender.com
-    // New VPS URL: http://187.127.141.56
-    // Updated: API URL changed from Render to VPS
-    if (!currentSrc.includes('187.127.141.56')) {
+    // New VPS URL: https://api.budgetdomains.in
+    // Updated: API URL changed to Production Domain
+    if (!currentSrc.includes('api.budgetdomains.in')) {
       try {
         const url = new URL(currentSrc);
-        const prodSrc = `https://187.127.141.56${url.pathname}${url.search}`;
+        const prodSrc = `https://api.budgetdomains.in${url.pathname}${url.search}`;
         img.dataset.logoFallbackStage = 'prod-fallback';
         img.src = prodSrc;
         return;
@@ -116,12 +116,12 @@ export function handleLogoImageError(event: { currentTarget: HTMLImageElement })
   if (stage === 'dev-local' || stage === 'prod-fallback') {
     // If local/prod fallback failed, try production if not tried, else default
     // Old Render URL: https://pms-backend-1j4y.onrender.com
-    // New VPS URL: http://187.127.141.56
-    // Updated: API URL changed from Render to VPS
-    if (stage === 'dev-local' && !currentSrc.includes('187.127.141.56')) {
+    // New VPS URL: https://api.budgetdomains.in
+    // Updated: API URL changed to Production Domain
+    if (stage === 'dev-local' && !currentSrc.includes('api.budgetdomains.in')) {
       try {
         const url = new URL(currentSrc);
-        const prodSrc = `https://187.127.141.56${url.pathname}${url.search}`;
+        const prodSrc = `https://api.budgetdomains.in${url.pathname}${url.search}`;
         img.dataset.logoFallbackStage = 'prod-fallback';
         img.src = prodSrc;
         return;

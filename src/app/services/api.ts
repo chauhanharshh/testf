@@ -6,8 +6,8 @@ import config from "../../config";
 // Falls back to VITE_API_BASE_URL env var or localhost for dev
 // ──────────────────────────────────────────────────────────
 // Old Render URL: https://pms-backend-1j4y.onrender.com
-// New VPS URL: https://187.127.141.56
-// Updated: API URL changed from Render to VPS
+// VPS URL: https://api.budgetdomains.in
+// Updated: API URL changed to Production Domain
 import { API_BASE_URL as CONFIG_API_BASE_URL } from "../../config";
 
 function resolveApiBaseUrl(): string {
@@ -18,7 +18,7 @@ function resolveApiBaseUrl(): string {
 
     // Tauri-specific production fallback if config didn't provide one
     if (typeof window !== 'undefined' && !!(window as any).__TAURI__) {
-        return "https://187.127.141.56/api/v1";
+        return "https://api.budgetdomains.in/api/v1";
     }
 
     // Default to /api for same-origin or proxied web requests

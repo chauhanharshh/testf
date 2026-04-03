@@ -710,13 +710,13 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
 
             // 2. Try production fallback
             // Old Render URL: https://pms-backend-1j4y.onrender.com
-            // New VPS URL: http://187.127.141.56
-            // Updated: API URL changed from Render to VPS
-            if (!currentSrc.includes('187.127.141.56')) {
+            // New VPS URL: https://api.budgetdomains.in
+            // Updated: API URL changed to Production Domain
+            if (!currentSrc.includes('api.budgetdomains.in')) {
               img.setAttribute('data-stage', 'prod-fallback');
               try {
                 var url = new URL(currentSrc);
-                img.src = 'https://187.127.141.56' + url.pathname + url.search;
+                img.src = 'https://api.budgetdomains.in' + url.pathname + url.search;
                 return;
               } catch (e) {
                 console.error('Production fallback failed:', e);
@@ -725,13 +725,13 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
           }
 
           // Old Render URL: https://pms-backend-1j4y.onrender.com
-          // New VPS URL: http://187.127.141.56
-          // Updated: API URL changed from Render to VPS
-          if (stage === 'dev-local' && !currentSrc.includes('187.127.141.56')) {
+          // New VPS URL: https://api.budgetdomains.in
+          // Updated: API URL changed to Production Domain
+          if (stage === 'dev-local' && !currentSrc.includes('api.budgetdomains.in')) {
             img.setAttribute('data-stage', 'prod-fallback');
             try {
               var url = new URL(currentSrc);
-              img.src = 'https://187.127.141.56' + url.pathname + url.search;
+              img.src = 'https://api.budgetdomains.in' + url.pathname + url.search;
               return;
             } catch (e) {}
           }
