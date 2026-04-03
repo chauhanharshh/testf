@@ -8,25 +8,20 @@ import config from "../../config";
 // Old Render URL: https://pms-backend-1j4y.onrender.com
 // New VPS URL: https://187.127.141.56
 // Updated: API URL changed from Render to VPS
-function normalizeBaseUrl(url: string): string {
-    // avoid trailing slash which can break some reverse proxies
-    return String(url || "").trim().replace(/\/+$/, "");
-}
+import { API_BASE_URL as CONFIG_API_BASE_URL } from "../../config";
 
 function resolveApiBaseUrl(): string {
-    const envUrl =
-        import.meta.env.VITE_API_URL ||
-        import.meta.env.VITE_API_BASE_URL ||
-        "";
+    // If we have an explicit absolute URL from config, use it.
+    if (CONFIG_API_BASE_URL && CONFIG_API_BASE_URL.startsWith('http')) {
+        return CONFIG_API_BASE_URL.replace(/\/+$/, "");
+    }
 
-    if (envUrl) return normalizeBaseUrl(envUrl);
-
-    // Tauri-specific production fallback
-    if (!!(window as any).__TAURI__) {
+    // Tauri-specific production fallback if config didn't provide one
+    if (typeof window !== 'undefined' && !!(window as any).__TAURI__) {
         return "https://187.127.141.56/api/v1";
     }
 
-    // Web dev/prod behind same origin proxy.
+    // Default to /api for same-origin or proxied web requests
     return "/api";
 }
 
