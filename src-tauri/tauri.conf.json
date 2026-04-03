@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "hotels4u-pms",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.hotels4u.pms",
   "build": {
     "frontendDist": "../dist",
@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' http: https: tauri: asset: data: blob: ws: wss:",
+      "csp": "default-src 'self'; connect-src 'self' https://187.127.141.56 https://187.127.141.56/api/v1 ipc: http://ipc.localhost; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:;",
       "dangerousDisableAssetCspModification": false
     }
   },
@@ -38,9 +38,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW5rbm93biBwdWJsaWMga2V5Cg==",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ2N0ZBNEVGRTY5MDU2RDEKUldUUlZwRG03NlIvMW16aU5ia1JLR3VEbHFrRHczY1FSUHNUQTBHOXB5QUdGTHJwWlIwTUdpNGsK",
       "endpoints": [
-        "https://your-domain.com/updates/latest.json"
+        "https://187.127.141.56/updates/latest.json"
       ]
     }
   }

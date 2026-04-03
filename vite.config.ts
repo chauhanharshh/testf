@@ -23,6 +23,9 @@ export default defineConfig({
 
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
+  define: {
+    'import.meta.env.VITE_API_URL': JSON.stringify(process.env.VITE_API_URL || 'https://187.127.141.56/api/v1')
+  },
   build: {
     target: 'esnext',
     rollupOptions: {

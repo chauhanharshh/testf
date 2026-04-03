@@ -21,6 +21,11 @@ function resolveApiBaseUrl(): string {
 
     if (envUrl) return normalizeBaseUrl(envUrl);
 
+    // Tauri-specific production fallback
+    if (!!(window as any).__TAURI__) {
+        return "https://187.127.141.56/api/v1";
+    }
+
     // Web dev/prod behind same origin proxy.
     return "/api";
 }

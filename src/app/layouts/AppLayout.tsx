@@ -44,7 +44,13 @@ export function AppLayout({
   children,
   requiredRole = "any",
 }: AppLayoutProps) {
-  const { user, loading } = useAuth();
+  const { 
+    user, 
+    loading, 
+    licenseExpiryDate, 
+    isTrialPeriod, 
+    isSuperAdmin 
+  } = useAuth();
   const {
     isQRScannerOpen,
     setIsQRScannerOpen,
@@ -57,6 +63,24 @@ export function AppLayout({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isMobile = useMediaQuery("(max-width: 1024px)");
+
+  const shouldShowLicenseFooter = useMemo(() => {
+    if (!licenseExpiryDate || isSuperAdmin || !user) return false;
+
+    const expiry = new Date(licenseExpiryDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    expiry.setHours(0, 0, 0, 0);
+
+    const diffTime = expiry.getTime() - today.getTime();
+    const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    const isExpired = daysLeft <= 0;
+    const isTrial = isTrialPeriod && !isExpired;
+    const isExpiring = !isTrialPeriod && !isExpired && daysLeft <= 15;
+
+    return isTrial || isExpiring;
+  }, [licenseExpiryDate, isTrialPeriod, isSuperAdmin, user]);
 
   // Fixed: performance — keep-alive ping to prevent backend cold starts (Render.com)
   useEffect(() => {
@@ -214,7 +238,7 @@ export function AppLayout({
             paddingTop: isMobile ? "12px" : "24px",
             paddingRight: isMobile ? "12px" : "24px",
             paddingLeft: isMobile ? "12px" : "24px",
-            paddingBottom: "80px", // space for license footer
+            paddingBottom: shouldShowLicenseFooter ? "80px" : "24px",
           }}
         >
           {children}

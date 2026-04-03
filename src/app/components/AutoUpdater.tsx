@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { isTauri } from "@tauri-apps/api/core";
 import { 
   Dialog, 
   DialogContent, 
@@ -14,6 +15,7 @@ import { Progress } from "./ui/progress";
 import { Download, RefreshCw, AlertCircle } from "lucide-react";
 
 export default function AutoUpdater() {
+  const isDesktop = useMemo(() => isTauri(), []);
   const [update, setUpdate] = useState<any>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "checking" | "available" | "downloading" | "downloaded" | "error">("idle");
@@ -27,6 +29,12 @@ export default function AutoUpdater() {
   }, []);
 
   const checkForUpdates = async () => {
+    // Only check for updates if running in Tauri
+    if (!isDesktop) {
+      console.log("Not running in Tauri environment, skipping update check.");
+      return;
+    }
+
     try {
       setStatus("checking");
       const manifest = await check();

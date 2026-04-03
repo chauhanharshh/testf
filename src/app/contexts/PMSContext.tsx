@@ -1115,7 +1115,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       };
       console.log("PMSContext.tsx updateBooking check-out payload:", checkoutPayload);
       const res = await api.put(`/bookings/${id}/check-out`, checkoutPayload);
-      setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...res.data.booking } : b)));
+      setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...res.data.data.booking } : b)));
       if (targetRoomId) {
         setRooms((prev) =>
           prev.map((r) => (r.id === targetRoomId ? { ...r, status: "vacant" } : r)),

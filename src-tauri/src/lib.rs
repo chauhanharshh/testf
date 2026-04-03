@@ -2,7 +2,7 @@
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_http::init()) // Fixed: HTTP and HTTPS both allowed
         .setup(|app| {
             app.handle().plugin(

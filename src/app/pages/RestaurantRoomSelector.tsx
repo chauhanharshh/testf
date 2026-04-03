@@ -597,15 +597,17 @@ export function RestaurantRoomSelector() {
 
     const SkeletonGrid = ({ count = 10 }: { count?: number }) => {
         return (
-            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
                 {Array.from({ length: count }).map((_, i) => (
-                    <div key={i} className="h-32 bg-white rounded-2xl border border-slate-200 p-4 animate-pulse">
+                    <div key={i} className="aspect-square bg-white rounded-none border border-slate-200 p-4 animate-pulse">
                         <div className="flex justify-between items-start mb-4">
-                            <div className="h-8 w-12 bg-slate-100 rounded-lg" />
+                            <div className="h-6 w-10 bg-slate-100 rounded-sm" />
                             <div className="h-4 w-4 bg-slate-100 rounded-full" />
                         </div>
-                        <div className="h-4 w-24 bg-slate-50 rounded-md mb-2" />
-                        <div className="h-3 w-16 bg-slate-50 rounded-md" />
+                        <div className="mt-auto">
+                            <div className="h-5 w-20 bg-slate-50 rounded-sm mb-2" />
+                            <div className="h-3 w-16 bg-slate-50 rounded-sm" />
+                        </div>
                     </div>
                 ))}
             </div>
@@ -624,7 +626,7 @@ export function RestaurantRoomSelector() {
                             </div>
                             <div>
                                 <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-                                    {activeHotel ? activeHotel.name : "Select Room for POS"}
+                                    {activeHotel ? activeHotel.name : "All Hotels"}
                                 </h1>
                                 <p className="text-sm text-slate-500 font-medium">Choose a currently checked-in room to associate with the new order.</p>
                             </div>
@@ -660,7 +662,7 @@ export function RestaurantRoomSelector() {
                                         onChange={(e) => setCurrentHotelId(e.target.value === "" ? null : e.target.value)}
                                         className="appearance-none pl-4 pr-10 py-2.5 bg-white border border-slate-200 text-slate-700 text-sm rounded-xl font-medium cursor-pointer hover:border-[#C6A75E] transition-colors focus:outline-none focus:ring-2 focus:ring-[#C6A75E]/20"
                                     >
-                                        {!isRestaurantAdmin && isBossAdmin && <option value="">All Hotels (Consolidated)</option>}
+                                        <option value="">All Hotels</option>
                                         {availableHotels.map((hotel: Hotel) => (
                                             <option key={hotel.id} value={hotel.id}>{hotel.name}</option>
                                         ))}
@@ -686,10 +688,10 @@ export function RestaurantRoomSelector() {
                                                 {!currentHotelId && (
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <div className="h-4 w-1 bg-[#C6A75E] rounded-full" />
-                                                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">{hotelGroup.hotelName}</h3>
+                                                        <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">{hotelGroup.hotelName}</h3>
                                                     </div>
                                                 )}
-                                                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
                                                     {hotelGroup.tables.map((t: any) => {
                                                         const table = {
                                                             id: `table:${hotelGroup.hotelId}:${t.name}`,
@@ -712,11 +714,11 @@ export function RestaurantRoomSelector() {
                                                                 onDoubleClick={() => handleRoomCardDoubleClick(table)}
                                                                 onContextMenu={(e) => handleContextMenu(e, table)}
                                                                 style={{ backgroundColor: styles.bg, color: styles.text }}
-                                                                className="p-5 rounded-xl border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col gap-3 relative overflow-hidden"
+                                                                className="aspect-square p-5 rounded-none border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col justify-between relative overflow-hidden group"
                                                             >
-                                                                <p className="text-2xl font-bold">Table {table.roomNumber}</p>
-                                                                <div className="mt-2 pt-3 border-t border-white/10">
-                                                                    <p className="text-sm font-semibold opacity-90 truncate">Guest: Walk-in</p>
+                                                                <p className="text-xl font-bold leading-tight">Table {table.roomNumber}</p>
+                                                                <div className="pt-4 border-t border-white/20">
+                                                                    <p className="text-base font-semibold opacity-90 truncate">Walk-in</p>
                                                                 </div>
                                                             </button>
                                                         );
@@ -734,10 +736,10 @@ export function RestaurantRoomSelector() {
                                             {!currentHotelId && (
                                                 <div className="flex items-center gap-2 mb-3">
                                                     <div className="h-4 w-1 bg-[#C6A75E] rounded-full" />
-                                                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">{group.hotelName}</h3>
+                                                    <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">{group.hotelName}</h3>
                                                 </div>
                                             )}
-                                            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
                                                 {group.rooms.map((room: any) => {
                                                     const cardStatus = getCardStatus(room);
                                                     const styles = cardStatus === 'ACTIVE_KOT' 
@@ -753,12 +755,12 @@ export function RestaurantRoomSelector() {
                                                             onDoubleClick={() => handleRoomCardDoubleClick(room)}
                                                             onContextMenu={(e) => handleContextMenu(e, room)}
                                                             style={{ backgroundColor: styles.bg, color: styles.text }}
-                                                            className="p-5 rounded-xl border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col gap-3 relative overflow-hidden"
+                                                            className="aspect-square p-5 rounded-none border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col justify-between relative overflow-hidden group"
                                                         >
-                                                            <p className="text-2xl font-bold">Room {room.roomNumber}</p>
-                                                            <div className="mt-2 pt-3 border-t border-white/10">
-                                                                <p className="text-sm font-semibold opacity-90 truncate">
-                                                                    Guest: {room.bookings?.[0]?.guestName || room.bookings?.[0]?.guest?.name || "No Guest"}
+                                                            <p className="text-xl font-bold leading-tight">Room {room.roomNumber}</p>
+                                                            <div className="pt-4 border-t border-white/20">
+                                                                <p className="text-base font-semibold opacity-90 truncate">
+                                                                    {room.bookings?.[0]?.guestName || room.bookings?.[0]?.guest?.name || "No Guest"}
                                                                 </p>
                                                             </div>
                                                         </button>

@@ -37,8 +37,8 @@ export function LicenseFooter({ left = 0 }: LicenseFooterProps) {
   const isTrial = isTrialPeriod && !isExpired;
   const isExpiring = !isTrialPeriod && !isExpired && daysLeft <= 15;
 
-  // If none of these conditions are met, show nothing
-  if (!isExpired && !isTrial && !isExpiring) return null;
+  // Only show for trial periods or when expiring soon (within 15 days)
+  if (!isTrial && !isExpiring) return null;
 
   let bgColor = "linear-gradient(90deg, #fbbf24, #f59e0b)"; // Amber
   let textColor = "#451a03";
