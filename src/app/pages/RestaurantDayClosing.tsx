@@ -19,7 +19,8 @@ import {
   Eye,
   TrendingUp,
   Receipt,
-  Clock
+  Clock,
+  Unlock
 } from "lucide-react";
 
 const GOLD = "var(--accent-color, #C6A75E)";
@@ -113,6 +114,29 @@ export default function RestaurantDayClosing() {
       alert('Failed to close day. Please check for open KOTs.');
     } finally {
       setClosingInProgress(false);
+    }
+  };
+
+  const handleReopenDay = async (record: any) => {
+    if (!window.confirm(`Are you sure you want to REOPEN the restaurant day for ${record.date}? This will make the day LIVE again and allow modifications.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const [dd, mm, yyyy] = record.date.split('-');
+      const formattedDate = `${yyyy}-${mm}-${dd}`;
+      
+      await api.post('/restaurant/day-closing/reopen', {
+        hotelId: record.hotelId,
+        date: formattedDate
+      });
+      fetchDayClosing();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to reopen day.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -350,9 +374,20 @@ export default function RestaurantDayClosing() {
                           CLOSE DAY
                         </button>
                       ) : (
-                        <div className="flex items-center gap-1 text-[#22c55e] text-[10px] font-bold px-2 py-1 bg-green-50 rounded-lg">
-                          <CheckCircle className="w-3 h-3" />
-                          CLOSED
+                        <div className="flex items-center gap-2">
+                           <div className="flex items-center gap-1 text-[#22c55e] text-[10px] font-bold px-2 py-1 bg-green-50 rounded-lg">
+                            <CheckCircle className="w-3 h-3" />
+                            CLOSED
+                          </div>
+                          {(isAdmin || isSuperAdmin || user?.role === 'restaurant_admin') && (
+                            <button
+                              onClick={() => handleReopenDay(record)}
+                              className="p-1.5 rounded-lg border border-orange-200 bg-orange-50/50 hover:bg-orange-100/50 text-orange-600 transition-colors"
+                              title="Reopen Day"
+                            >
+                              <Unlock className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
