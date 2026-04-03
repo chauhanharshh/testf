@@ -42,6 +42,10 @@ const api = axios.create({
 
 // Attach JWT token to every request — re-read from localStorage for latest value
 api.interceptors.request.use((config) => {
+    // Add detailed request logging for debugging
+    const fullUrl = `${config.baseURL || ''}${config.url || ''}`;
+    console.log(`[API REQUEST] URL: ${fullUrl}`, 'Endpoint:', config.url, 'Method:', config.method?.toUpperCase());
+
     // Re-check token on every request to avoid stale closure issues during initial mount
     const token = localStorage.getItem('pms_token');
     if (token) {
@@ -55,13 +59,30 @@ api.interceptors.request.use((config) => {
     }
     return config;
 }, (error) => {
+    console.error('[API REQUEST ERROR]', error);
     return Promise.reject(error);
 });
 
 // Handle 401 globally (token expired)
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        // Detailed response logging
+        const fullUrl = `${response.config.baseURL || ''}${response.config.url || ''}`;
+        console.log(`[API RESPONSE SUCCESS] Status: ${response.status} | URL: ${fullUrl}`);
+        return response;
+    },
     (error) => {
+        // Formatted network error logging for user debugging
+        const fullUrl = error.config ? `${error.config.baseURL || ''}${error.config.url || ''}` : 'Unknown URL';
+        console.error('[API RESPONSE ERROR DETAILS]', {
+            message: error.message,
+            code: error.code,
+            status: error.response?.status,
+            url: fullUrl,
+            timestamp: new Date().toISOString(),
+            data: error.response?.data
+        });
+
         if (error.response?.status === 401) {
             localStorage.removeItem('pms_token');
             localStorage.removeItem('pms_user');

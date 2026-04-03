@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' https://187.127.141.56 https://187.127.141.56/api/v1 ipc: http://ipc.localhost; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:;",
+      "csp": "default-src 'self'; connect-src 'self' https://187.127.141.56 https://187.127.141.56/api/v1 ipc: http://ipc.localhost https://accounts.google.com https://oauth2.googleapis.com https://*.googleapis.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; frame-src https://accounts.google.com;",
       "dangerousDisableAssetCspModification": false
     }
   },
