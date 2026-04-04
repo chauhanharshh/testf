@@ -6,8 +6,18 @@ import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency } from "../utils/format";
 import { resolveLogoUrl, handleLogoImageError } from "../utils/branding";
 import { toast } from "sonner";
-import { Printer, X } from "lucide-react";
+import { Printer, X, AlertCircle } from "lucide-react";
 import { getKotWallColors } from "../utils/kotWallColors";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "../components/ui/dialog";
+import { Textarea } from "../components/ui/textarea";
+import { Button } from "../components/ui/button";
 
 type SearchMode = "serial" | "table-room";
 const KOT_DASH = "- - - - - - - - - - - - - - - -";
@@ -43,7 +53,7 @@ export function RoomKOTWall() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const { refreshRestaurantKOTs, deleteKOT, generateOrderInvoice, hotels } = usePMS();
+  const { refreshRestaurantKOTs, deleteKOT, generateOrderInvoice, hotels, systemSettings } = usePMS();
 
   const queryRoomNumber = (searchParams.get("roomNumber") || "").trim();
   const querySourceType = (searchParams.get("sourceType") || "").trim().toLowerCase();
@@ -68,6 +78,9 @@ export function RoomKOTWall() {
   const [isPrinting, setIsPrinting] = useState(false);
   const [printMode, setPrintMode] = useState<"kot" | null>(null);
   const [printingKotId, setPrintingKotId] = useState<string | null>(null);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [kotToCancel, setKotToCancel] = useState<any>(null);
 
   const roleBase = user?.role === "admin" ? "/admin" : "/hotel";
   const isKotOpen = (kot: any) => String(kot?.status || "").toUpperCase() === "OPEN";
@@ -381,20 +394,31 @@ export function RoomKOTWall() {
     }
   };
 
-  const handleCancelKot = async (kotId: string) => {
+  const handleCancelKot = (kotId: string) => {
     const kot = kots.find((item) => item.id === kotId);
     if (!kot || !isKotOpen(kot)) {
       toast.error("Only OPEN KOTs can be cancelled");
       return;
     }
 
-    const ok = window.confirm("Are you sure you want to cancel this KOT?");
-    if (!ok) return;
+    setKotToCancel(kot);
+    setCancelReason("");
+    setShowCancelDialog(true);
+  };
+
+  const confirmCancelKot = async () => {
+    if (!kotToCancel) return;
+    if (cancelReason.trim().length < 3) {
+      toast.error("Please provide a valid reason for cancellation (min 3 chars)");
+      return;
+    }
 
     try {
       setLoading(true);
-      await deleteKOT(kotId);
-      toast.success("KOT cancelled");
+      await deleteKOT(kotToCancel.id, kotToCancel.hotelId, cancelReason);
+      toast.success("KOT cancelled successfully");
+      setShowCancelDialog(false);
+      setKotToCancel(null);
       await loadKOTs();
     } catch (error) {
       console.error(error);
@@ -885,16 +909,18 @@ export function RoomKOTWall() {
                       >
                         {isSelected ? "De-Select" : "Select"}
                       </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleModifyKot(kot.id);
-                        }}
-                        disabled={!isOpen}
-                        className="h-7 px-2 border border-slate-300 text-[11px] font-semibold hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Modify
-                      </button>
+                      {(systemSettings?.enableRestaurantModifyKOT ?? true) && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleModifyKot(kot.id);
+                          }}
+                          disabled={!isOpen}
+                          className="h-7 px-2 border border-slate-300 text-[11px] font-semibold hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Modify
+                        </button>
+                      )}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -904,16 +930,18 @@ export function RoomKOTWall() {
                       >
                         Print
                       </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCancelKot(kot.id);
-                        }}
-                        disabled={!isOpen}
-                        className="h-7 px-2 border border-rose-300 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Cancel
-                      </button>
+                      {(systemSettings?.enableRestaurantCancelKOT ?? true) && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCancelKot(kot.id);
+                          }}
+                          disabled={!isOpen}
+                          className="h-7 px-2 border border-rose-300 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Cancel
+                        </button>
+                      )}
                     </div>
 
                     <div className="p-3 space-y-2">
@@ -1031,6 +1059,81 @@ export function RoomKOTWall() {
           </div>
         </div>
       )}
+
+      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <DialogContent className="sm:max-w-[425px] bg-[#fcfaf2] border-[#d6cfbd] p-0 overflow-hidden">
+          <DialogHeader className="bg-[#b4aa96] px-6 py-4">
+            <DialogTitle className="text-white flex items-center gap-2 text-lg">
+              <AlertCircle className="w-5 h-5 text-red-200" />
+              Cancel KOT
+            </DialogTitle>
+            <DialogDescription className="text-red-100 text-[13px]">
+              This action will permanently remove the KOT.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="px-6 py-4 space-y-4">
+            {kotToCancel && (
+              <div className="bg-white border border-[#d6cfbd] p-3 rounded shadow-sm text-[13px] text-gray-700">
+                <div className="flex justify-between border-b border-gray-100 pb-2 mb-2 font-semibold">
+                  <span>No: {kotToCancel.kotNumber}</span>
+                  <span>{formatKotDateTime(kotToCancel.createdAt)}</span>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Table/Room:</span>
+                    <span className="font-medium">{kotToCancel.order?.room?.roomNumber || kotToCancel.order?.tableNumber || "-"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Steward:</span>
+                    <span className="font-medium">{kotToCancel.order?.stewardName || "-"}</span>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-gray-100">
+                    <div className="text-gray-500 mb-1">Items:</div>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {(kotToCancel.items || []).map((it: any, idx: number) => (
+                        <div key={idx} className="flex justify-between text-xs">
+                          <span>{it.quantity} x {it.itemName}</span>
+                          <span>{formatCurrency(Number(it.price || 0) * Number(it.quantity || 0))}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-[12px] font-bold text-gray-600 uppercase tracking-tight">
+                Reason for Cancellation <span className="text-red-500">*</span>
+              </label>
+              <Textarea
+                placeholder="e.g. Order changed, incorrect table, customer cancelled..."
+                className="min-h-[100px] bg-white border-[#b4aa96] focus-visible:ring-[#8f846d] text-[13px] resize-none"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="bg-gray-50 px-6 py-4 gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setShowCancelDialog(false)}
+              className="bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-[13px] h-9 px-4 rounded-md"
+            >
+              Close
+            </Button>
+            <Button
+              onClick={confirmCancelKot}
+              disabled={loading || cancelReason.trim().length < 3}
+              className="bg-red-600 hover:bg-red-700 text-white font-bold text-[13px] h-9 px-6 rounded-md shadow-sm disabled:opacity-50"
+            >
+              {loading ? "Cancelling..." : "Cancel KOT"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
@@ -550,10 +550,10 @@ export function AdminSidebar({ collapsed, onToggle }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const restaurantEnabled = JSON.parse(localStorage.getItem("restaurantEnabled") ?? "false");
-
-  let sections = ADMIN_SECTIONS;
   const userRole = user?.role?.toLowerCase();
+  const restaurantEnabled = JSON.parse(localStorage.getItem("restaurantEnabled") ?? "true");
+
+  let sections = [...ADMIN_SECTIONS];
 
   if (userRole === "restaurant_admin") {
     // Restaurant Admin portal: show ONLY Restaurant module in the sidebar.

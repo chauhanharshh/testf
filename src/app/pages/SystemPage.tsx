@@ -15,6 +15,8 @@ import {
   Download,
   Shield,
   Store,
+  Edit,
+  Trash2,
 } from "lucide-react";
 
 const GOLD = "#C6A75E";
@@ -508,6 +510,54 @@ export function SystemPage() {
                         await updateSystemSettings({ enableRestaurantMultiHotel: e.target.checked });
                       } catch (err) {
                         console.error("Failed to toggle multi-hotel setting", err);
+                      }
+                    }}
+                  />
+                  <div className="w-14 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-1 after:left-1 flex-shrink-0 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-6 after:transition-all peer-checked:bg-[#C6A75E]"></div>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50">
+                <div>
+                  <h3 className="font-semibold text-slate-800">Enable KOT Modification (KOT Wall)</h3>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Allow staff to modify open items in KOT walls across all hotels.
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    className="sr-only peer"
+                    checked={systemSettings?.enableRestaurantModifyKOT ?? true}
+                    onChange={async (e) => {
+                      try {
+                        await updateSystemSettings({ enableRestaurantModifyKOT: e.target.checked });
+                      } catch (err) {
+                        console.error("Failed to toggle KOT modification setting", err);
+                      }
+                    }}
+                  />
+                  <div className="w-14 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-1 after:left-1 flex-shrink-0 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-6 after:transition-all peer-checked:bg-[#C6A75E]"></div>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50">
+                <div>
+                  <h3 className="font-semibold text-slate-800">Enable KOT Cancellation (KOT Wall)</h3>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Allow staff to cancel/delete open KOTs across all hotels.
+                  </p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    className="sr-only peer"
+                    checked={systemSettings?.enableRestaurantCancelKOT ?? true}
+                    onChange={async (e) => {
+                      try {
+                        await updateSystemSettings({ enableRestaurantCancelKOT: e.target.checked });
+                      } catch (err) {
+                        console.error("Failed to toggle KOT cancellation setting", err);
                       }
                     }}
                   />

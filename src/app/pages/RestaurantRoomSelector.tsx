@@ -382,11 +382,27 @@ export function RestaurantRoomSelector() {
             params.set("roomId", String(item?.id || ""));
         }
 
+        const selectedRoomId = item?.isTable ? undefined : String(item?.id || "");
+        const selectedTableId = item?.isTable ? String(item?.tableId || item?.roomNumber || "").trim() : undefined;
+        const selectedRoomName = item?.isTable ? undefined : String(item?.roomNumber || "").trim();
+
+        console.log("Navigating to POS from Room Selector:", {
+            targetHotelId,
+            params: params.toString(),
+            state: {
+                selectedRoomId,
+                selectedTableId,
+                selectedRoomName,
+                hotelId: targetHotelId,
+            }
+        });
+
         navigate(`${getPosPath()}?${params.toString()}`, {
             state: {
+                selectedRoomId,
+                selectedTableId,
+                selectedRoomName,
                 hotelId: targetHotelId,
-                roomId: item?.isTable ? undefined : String(item?.id || ""),
-                roomNumber: String(item?.tableId || item?.roomNumber || "").trim(),
             }
         });
     };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router";
 import { useAuth } from "../contexts/AuthContext.js";
@@ -328,9 +328,9 @@ export function HotelSidebar({ collapsed, onToggle }: SidebarProps) {
   const location = useLocation();
 
   const isRestaurantOnlyUser = user?.role?.toLowerCase() === "restaurant_staff";
-  const restaurantEnabled = JSON.parse(localStorage.getItem("restaurantEnabled") ?? "false");
+  const restaurantEnabled = JSON.parse(localStorage.getItem("restaurantEnabled") ?? "true");
 
-  let sections = isRestaurantOnlyUser ? RESTAURANT_STAFF_SECTIONS : HOTEL_SECTIONS;
+  let sections = isRestaurantOnlyUser ? [...RESTAURANT_STAFF_SECTIONS] : [...HOTEL_SECTIONS];
 
   // Filter sections and items based on restaurantEnabled
   // Fixed: ensure RESTAURANT_STAFF role shows restaurant sidebar menu even if restaurantEnabled is false in localStorage

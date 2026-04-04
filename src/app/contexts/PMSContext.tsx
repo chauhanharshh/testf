@@ -11,6 +11,16 @@ import api from "../services/api.js";
 import { useAuth } from "./AuthContext.js";
 import { toast } from "sonner";
 
+const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
+  id: "default",
+  globalSidebarColor: "#1F2937",
+  globalHeaderColor: "#ffffff",
+  globalAccentColor: "#C6A75E",
+  enableRestaurantMultiHotel: false,
+  enableRestaurantModifyKOT: false,
+  enableRestaurantCancelKOT: false,
+};
+
 // ── TYPE DEFINITIONS ─────────────────────────────────────────────
 export interface Hotel {
   id: string;
@@ -62,6 +72,8 @@ export interface SystemSettings {
   globalHeaderColor: string;
   globalAccentColor: string;
   enableRestaurantMultiHotel?: boolean;
+  enableRestaurantModifyKOT?: boolean;
+  enableRestaurantCancelKOT?: boolean;
 }
 
 export interface Company {
@@ -527,7 +539,7 @@ interface PMSContextType {
   clearRestaurantKOTsForRoom: (roomId: string) => void;
   getKOTs: (status?: string, hotelId?: string) => Promise<any[]>;
   updateKOT: (id: string, updates: any) => Promise<void>;
-  deleteKOT: (id: string, hotelId?: string) => Promise<void>;
+  deleteKOT: (id: string, hotelId?: string, reason?: string) => Promise<void>;
   convertKOTToInvoice: (kotId: string, hotelId?: string) => Promise<Invoice>;
 
   // Restaurant Tables
@@ -612,7 +624,14 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   const [restaurantKOTs, setRestaurantKOTs] = useState<any[]>([]);
   const [restaurantTables, setRestaurantTables] = useState<RestaurantTable[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [systemSettings, setSystemSettings] = useState<SystemSettings | null>(null);
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => {
+    try {
+      const cached = localStorage.getItem("systemSettings_theme");
+      return cached ? JSON.parse(cached) : DEFAULT_SYSTEM_SETTINGS;
+    } catch {
+      return DEFAULT_SYSTEM_SETTINGS;
+    }
+  });
 
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [roomBlocks, setRoomBlocks] = useState<RoomBlock[]>([]);
@@ -629,12 +648,25 @@ export function PMSProvider({ children }: { children: ReactNode }) {
 
     const fetchTheme = async () => {
       try {
-        const res = await api.get('/system-settings/theme');
+        const res = await api.get("/system-settings/theme");
         if (res.data?.data) {
-          setSystemSettings(res.data.data);
+          const newSettings = res.data.data;
+          setSystemSettings(newSettings);
+          localStorage.setItem("systemSettings_theme", JSON.stringify(newSettings));
         }
       } catch (err) {
-        console.error("Failed to fetch system theme:", err);
+        console.error("Failed to fetch system theme (using fallback):", err);
+        // Fallback to localStorage if not already set or default
+        const cached = localStorage.getItem("systemSettings_theme");
+        if (cached) {
+          try {
+            setSystemSettings(JSON.parse(cached));
+          } catch (e) {
+            setSystemSettings(DEFAULT_SYSTEM_SETTINGS);
+          }
+        } else {
+          setSystemSettings(DEFAULT_SYSTEM_SETTINGS);
+        }
       }
     };
     fetchTheme();
@@ -1263,13 +1295,65 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   // ── RESTAURANT CATEGORIES ────────────────────────────────────────
   const addCategory = async (cat: any) => {
     const res = await api.post("/restaurant/categories", cat);
-    setRestaurantCategories((prev) => [...prev, res.data.data]);
-    return res.data.data;
+    const newCat = res.data.data;
+    setRestaurantCategories((prev) => [...prev, newCat]);
+    
+    // Auto-sync across all hotels for admins
+    const isH4U = user?.role === "admin" || user?.role === "super_admin";
+    const isRestaurantAdmin = user?.role === "restaurant_admin";
+    if ((isH4U || isRestaurantAdmin) && hotels.length > 1) {
+      const otherHotels = hotels.filter(h => h.id !== cat.hotelId);
+      for (const targetHotel of otherHotels) {
+        const existing = restaurantCategories.find(
+          c => c.hotelId === targetHotel.id && c.name.toUpperCase() === cat.name.toUpperCase()
+        );
+        if (!existing) {
+          try {
+            await api.post("/restaurant/categories", { ...cat, hotelId: targetHotel.id });
+          } catch (e) {
+            console.error(`Sync category failed for hotel ${targetHotel.id}:`, e);
+          }
+        } else {
+          // If exists but differs, update it
+          if (existing.description !== cat.description || existing.isActive !== cat.isActive) {
+            try {
+              await api.put(`/restaurant/categories/${existing.id}`, { ...cat, hotelId: targetHotel.id });
+            } catch (e) {
+              console.error(`Sync category update failed for hotel ${targetHotel.id}:`, e);
+            }
+          }
+        }
+      }
+      await fetchAll(true);
+    }
+    
+    return newCat;
   };
 
   const updateCategory = async (id: string, updates: Partial<RestaurantCategory>) => {
     const res = await api.put(`/restaurant/categories/${id}`, updates);
-    setRestaurantCategories((prev) => prev.map((c) => (c.id === id ? res.data.data : c)));
+    const updatedCat = res.data.data;
+    setRestaurantCategories((prev) => prev.map((c) => (c.id === id ? updatedCat : c)));
+
+    // Auto-sync across all hotels for admins
+    const isH4U = user?.role === "admin" || user?.role === "super_admin";
+    const isRestaurantAdmin = user?.role === "restaurant_admin";
+    if ((isH4U || isRestaurantAdmin) && hotels.length > 1) {
+      const otherHotels = hotels.filter(h => h.id !== updatedCat.hotelId);
+      for (const targetHotel of otherHotels) {
+        const existing = restaurantCategories.find(
+          c => c.hotelId === targetHotel.id && c.name.toUpperCase() === updatedCat.name.toUpperCase()
+        );
+        if (existing) {
+          try {
+            await api.put(`/restaurant/categories/${existing.id}`, { ...updatedCat, hotelId: targetHotel.id });
+          } catch (e) {
+            console.error(`Sync category update failed for hotel ${targetHotel.id}:`, e);
+          }
+        }
+      }
+      await fetchAll(true);
+    }
   };
 
   const deleteCategory = async (id: string) => {
@@ -1283,10 +1367,76 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       const hId = item.hotelId || currentHotelId || user?.hotelId;
       const config = hId ? { params: { hotelId: hId } } : {};
       const res = await api.post("/restaurant/menu", item, config);
-      setRestaurantItems((prev) => [...prev, res.data.data]);
+      const newItem = res.data.data;
+      setRestaurantItems((prev) => [...prev, newItem]);
       toast.success("Item added successfully");
+
+      // Auto-sync across all hotels for admins
+      const isH4U = user?.role === "admin" || user?.role === "super_admin";
+      const isRestaurantAdmin = user?.role === "restaurant_admin";
+      if ((isH4U || isRestaurantAdmin) && hotels.length > 1) {
+        const sourceCat = restaurantCategories.find(c => c.id === item.categoryId);
+        if (sourceCat) {
+          const otherHotels = hotels.filter(h => h.id !== hId);
+          for (const targetHotel of otherHotels) {
+            // 1. Find or Create Category in Target Hotel
+            let targetCat = restaurantCategories.find(
+              c => c.hotelId === targetHotel.id && c.name.toUpperCase() === sourceCat.name.toUpperCase()
+            );
+            if (!targetCat) {
+              try {
+                const catRes = await api.post("/restaurant/categories", { 
+                  ...sourceCat, 
+                  id: undefined, 
+                  hotelId: targetHotel.id 
+                });
+                targetCat = catRes.data.data;
+              } catch (e) {
+                console.error(`Sync item: category creation failed for ${targetHotel.id}`);
+                continue;
+              }
+            }
+
+            // 2. Add or Update Item in Target Hotel
+            if (targetCat) {
+              const existingItem = restaurantItems.find(
+                i => i.hotelId === targetHotel.id && i.itemName.toUpperCase() === item.itemName.toUpperCase()
+              );
+              
+              const itemData = { 
+                ...item, 
+                hotelId: targetHotel.id, 
+                categoryId: targetCat.id 
+              };
+              
+              if (existingItem) {
+                // Update if exists and differs
+                const shouldUpdate = 
+                  existingItem.price !== item.price || 
+                  existingItem.description !== item.description ||
+                  existingItem.isAvailable !== item.isAvailable;
+                
+                if (shouldUpdate) {
+                  try {
+                    await api.put(`/restaurant/menu/${existingItem.id}`, itemData, { params: { hotelId: targetHotel.id } });
+                  } catch (e) {
+                    console.error(`Sync item update failed for hotel ${targetHotel.id}:`, e);
+                  }
+                }
+              } else {
+                try {
+                  await api.post("/restaurant/menu", itemData, { params: { hotelId: targetHotel.id } });
+                } catch (e) {
+                  console.error(`Sync item creation failed for hotel ${targetHotel.id}:`, e);
+                }
+              }
+            }
+          }
+        }
+      }
+
       await fetchAll(true);
-      return res.data.data;
+      return newItem;
     } catch (error: any) {
       console.error("Add item error:", error);
       toast.error(error.response?.data?.message || "Failed to add item");
@@ -1314,8 +1464,29 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       });
       
       const res = await api.put(`/restaurant/menu/${id}`, cleanUpdates, config);
-      setRestaurantItems((prev) => prev.map((i) => (i.id === id ? res.data.data : i)));
+      const updatedItem = res.data.data;
+      setRestaurantItems((prev) => prev.map((i) => (i.id === id ? updatedItem : i)));
       toast.success("Item updated successfully");
+
+      // Auto-sync across all hotels for admins
+      const isH4U = user?.role === "admin" || user?.role === "super_admin";
+      const isRestaurantAdmin = user?.role === "restaurant_admin";
+      if ((isH4U || isRestaurantAdmin) && hotels.length > 1) {
+        const otherHotels = hotels.filter(h => h.id !== hId);
+        for (const targetHotel of otherHotels) {
+          const existingItem = restaurantItems.find(
+            i => i.hotelId === targetHotel.id && i.itemName.toUpperCase() === updatedItem.itemName.toUpperCase()
+          );
+          if (existingItem) {
+            try {
+              await api.put(`/restaurant/menu/${existingItem.id}`, { ...updatedItem, hotelId: targetHotel.id }, { params: { hotelId: targetHotel.id } });
+            } catch (e) {
+              console.error(`Sync item update failed for hotel ${targetHotel.id}:`, e);
+            }
+          }
+        }
+      }
+
       await fetchAll(true);
     } catch (error: any) {
       console.error("Update item error:", error);
@@ -1655,13 +1826,40 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     await refreshRestaurantKOTs(undefined, kotHotelId);
   };
 
-  const deleteKOT = async (id: string, hotelId?: string) => {
+  const refreshRooms = async (hotelId?: string) => {
+    const hId = hotelId || currentHotelId || user?.hotelId || localStorage.getItem("pms_hotel_ctx") || undefined;
+    const config = { headers: { Authorization: `Bearer ${token}` } };
+    const res = await api.get(`/rooms?hotelId=${hId}`, config);
+    const roomsData = res.data?.data || [];
+    setRooms(roomsData);
+    return roomsData;
+  };
+
+  const deleteKOT = async (id: string, hotelId?: string, reason?: string) => {
     const headers: any = {};
-    if (hotelId) headers["X-Hotel-ID"] = hotelId;
-    await api.delete(`/restaurant/kots/${id}`, { headers });
-    setRestaurantKOTs((prev) => prev.filter((k) => k.id !== id));
-    // Fix 2.3: pass hotelId so refresh only overwrites the correct hotel's KOTs
-    await refreshRestaurantKOTs(undefined, hotelId || currentHotelId || undefined);
+    const resolvedHotelId = hotelId || currentHotelId || undefined;
+    if (resolvedHotelId) headers["X-Hotel-ID"] = resolvedHotelId;
+    
+    // Fixed: pass reason if provided to ensure audit trail
+    const query = reason ? `?reason=${encodeURIComponent(reason)}` : "";
+    await api.delete(`/restaurant/kots/${id}${query}`, { headers });
+    
+    // Optimistic local update: keep the KOT but update its status instead of filtering out
+    setRestaurantKOTs((prev) => 
+      prev.map((k) => k.id === id ? { ...k, status: 'CANCELLED', cancelReason: reason } : k)
+    );
+    
+    // Trigger refreshes for all related data to ensure UI (colors, statuses) are current
+    await Promise.all([
+      refreshRestaurantKOTs(undefined, resolvedHotelId),
+      refreshRooms(resolvedHotelId),
+      refreshTables(resolvedHotelId)
+    ]);
+
+    // Notify other components (like POS Room Grid) to re-fetch their local state
+    window.dispatchEvent(new CustomEvent('restaurant:kots-updated', { 
+      detail: { hotelId: resolvedHotelId, kotId: id } 
+    }));
   };
 
   const convertKOTToInvoice = async (kotId: string, hotelId?: string) => {

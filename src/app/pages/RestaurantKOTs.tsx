@@ -36,7 +36,8 @@ export default function RestaurantKOTs() {
     const navigate = useNavigate();
     const { user } = useAuth();
     const roleBase = user?.role === "admin" ? "/admin" : "/hotel";
-    const { restaurantKOTs, refreshRestaurantKOTs, deleteKOT, convertKOTToInvoice, hotels } = usePMS();
+    const isH4U = user?.role === "admin" || user?.role === "super_admin";
+    const { restaurantKOTs, refreshRestaurantKOTs, deleteKOT, convertKOTToInvoice, hotels, systemSettings } = usePMS();
     const kots = restaurantKOTs;
     const GOLD = "#C6A75E";
     const DARKGOLD = "#A8832D";
@@ -311,7 +312,8 @@ export default function RestaurantKOTs() {
                                     'Steward': kot.order?.stewardName || 'Walk-in',
                                     'Guest': kot.order?.guestName || '-',
                                     'Items Count': kot.items?.length || 0,
-                                    'Status': kot.status
+                                    'Status': kot.status,
+                                    ...(statusFilter.toUpperCase() === 'CANCELLED' ? { 'Reason': kot.cancelReason || kot.reason || '-' } : {})
                                 }));
                                 exportToCSV(csvData, 'restaurant-kots');
                             }}
@@ -345,20 +347,23 @@ export default function RestaurantKOTs() {
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Created By</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                                    {statusFilter.toUpperCase() === "CANCELLED" && (
+                                        <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason</th>
+                                    )}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-50">
                                 {loading && filteredKOTs.length === 0 ? (
                                     <tr>
-                                        {/* Added: Hotel column and hotel filter for KOTs page (colSpan 7->8) */}
-                                        <td colSpan={8} className="px-6 py-12 text-center">
+                                        {/* Added: Hotel column and hotel filter for KOTs page (colSpan 7->8, now 9 for Cancelled) */}
+                                        <td colSpan={statusFilter.toUpperCase() === "CANCELLED" ? 9 : 8} className="px-6 py-12 text-center">
                                             {/* Removed loading message */}
                                         </td>
                                     </tr>
                                 ) : filteredKOTs.length === 0 ? (
                                     <tr>
                                         {/* Added: Hotel column and hotel filter for KOTs page (colSpan 7->8) */}
-                                        <td colSpan={8} className="px-6 py-12 text-center">
+                                        <td colSpan={statusFilter.toUpperCase() === "CANCELLED" ? 9 : 8} className="px-6 py-12 text-center">
                                             <div className="flex flex-col items-center justify-center space-y-3">
                                                 <div className="bg-gray-100 p-4 rounded-full">
                                                     <ClipboardList className="w-8 h-8 text-gray-400" />
@@ -431,39 +436,43 @@ export default function RestaurantKOTs() {
                                                                     <Receipt className="w-3 h-3" />
                                                                     BILL
                                                                 </button>
-                                                                <button
-                                                                    onClick={() => navigate(`${roleBase}/restaurant/pos`, {
-                                                                        state: {
-                                                                            mode: 'modify',
-                                                                            kotId: kot.id,
-                                                                            hotelId: kot.hotelId,
-                                                                            tableNumber: kot.order?.tableNumber,
-                                                                            roomId: kot.order?.roomId,
-                                                                            stewardId: kot.order?.stewardId,
-                                                                            bookingId: kot.order?.bookingId,
-                                                                            guestName: kot.order?.guestName,
-                                                                            stewardName: kot.order?.stewardName,
-                                                                            items: kot.items.map((i: any) => ({
-                                                                                menuItemId: i.menuItemId,
-                                                                                itemName: i.itemName,
-                                                                                quantity: i.quantity,
-                                                                                price: i.price,
-                                                                                itemTotal: i.quantity * i.price
-                                                                            }))
-                                                                        }
-                                                                    })}
-                                                                    className="p-2 text-gray-400 hover:text-amber-600 transition-colors hover:bg-white rounded-lg border border-transparent hover:border-gray-100"
-                                                                    title="Edit KOT"
-                                                                >
-                                                                    <Edit className="w-4 h-4" />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => handleDelete(kot)}
-                                                                    className="p-2 text-gray-400 hover:text-red-600 transition-colors hover:bg-white rounded-lg border border-transparent hover:border-gray-100"
-                                                                    title="Cancel KOT"
-                                                                >
-                                                                    <Trash2 className="w-4 h-4" />
-                                                                </button>
+                                                                {(isH4U || (systemSettings?.enableRestaurantModifyKOT ?? false)) && (
+                                                                    <button
+                                                                        onClick={() => navigate(`${roleBase}/restaurant/pos`, {
+                                                                            state: {
+                                                                                mode: 'modify',
+                                                                                kotId: kot.id,
+                                                                                hotelId: kot.hotelId,
+                                                                                tableNumber: kot.order?.tableNumber,
+                                                                                roomId: kot.order?.roomId,
+                                                                                stewardId: kot.order?.stewardId,
+                                                                                bookingId: kot.order?.bookingId,
+                                                                                guestName: kot.order?.guestName,
+                                                                                stewardName: kot.order?.stewardName,
+                                                                                items: kot.items.map((i: any) => ({
+                                                                                    menuItemId: i.menuItemId,
+                                                                                    itemName: i.itemName,
+                                                                                    quantity: i.quantity,
+                                                                                    price: i.price,
+                                                                                    itemTotal: i.quantity * i.price
+                                                                                }))
+                                                                            }
+                                                                        })}
+                                                                        className="p-2 text-gray-400 hover:text-amber-600 transition-colors hover:bg-white rounded-lg border border-transparent hover:border-gray-100"
+                                                                        title="Edit KOT"
+                                                                    >
+                                                                        <Edit className="w-4 h-4" />
+                                                                    </button>
+                                                                )}
+                                                                {(isH4U || (systemSettings?.enableRestaurantCancelKOT ?? false)) && (
+                                                                    <button
+                                                                        onClick={() => handleDelete(kot)}
+                                                                        className="p-2 text-gray-400 hover:text-red-600 transition-colors hover:bg-white rounded-lg border border-transparent hover:border-gray-100"
+                                                                        title="Cancel KOT"
+                                                                    >
+                                                                        <Trash2 className="w-4 h-4" />
+                                                                    </button>
+                                                                )}
                                                             </>
                                                         )}
                                                         {kot.status === 'CONVERTED' && (
@@ -478,6 +487,11 @@ export default function RestaurantKOTs() {
                                                         )}
                                                     </div>
                                                 </td>
+                                                {statusFilter.toUpperCase() === "CANCELLED" && (
+                                                    <td className="px-6 py-4 text-xs font-semibold text-red-700 italic bg-red-50/30">
+                                                        {kot.cancelReason || kot.reason || kot.cancelledReason || "-"}
+                                                    </td>
+                                                )}
                                             </tr>
                                         );
                                     })

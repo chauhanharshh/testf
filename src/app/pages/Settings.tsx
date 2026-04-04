@@ -29,7 +29,7 @@ export function Settings() {
     invoiceHeaderColor: currentHotel?.invoiceHeaderColor || "#000000",
     showInvoiceWatermark: currentHotel?.showInvoiceWatermark ?? true,
     restaurantGstEnabled: currentHotel?.restaurantGstEnabled ?? false,
-    restaurantServiceChargeEnabled: currentHotel?.restaurantServiceChargeEnabled ?? false,
+    restaurantServiceChargeEnabled: currentHotel?.restaurantServiceChargeEnabled ?? true,
   });
   const [saving, setSaving] = useState(false);
   const [showFinancialSummary, setShowFinancialSummary] = useState<boolean>(() => {
@@ -41,14 +41,39 @@ export function Settings() {
   });
   const [restaurantEnabled, setRestaurantEnabled] = useState<boolean>(() => {
     try {
-      return JSON.parse(localStorage.getItem("restaurantEnabled") ?? "false");
+      return JSON.parse(localStorage.getItem("restaurantEnabled") ?? "true");
     } catch {
-      return false;
+      return true;
     }
   });
   const [roomSelectionMode, setRoomSelectionMode] = useState<"number" | "type">(() => {
     return (localStorage.getItem("roomSelectionMode") as "number" | "type") || "type";
   });
+
+  // Added: synchronize settings state when currentHotel becomes available or is updated
+  useEffect(() => {
+    if (currentHotel) {
+      setSettings({
+        hotelName: currentHotel.name || "",
+        address: currentHotel.address || "",
+        phone: currentHotel.phone || "",
+        email: currentHotel.email || "",
+        gstNumber: currentHotel.gstNumber || "",
+        checkInTime: currentHotel.checkInTime || "14:00",
+        checkOutTime: currentHotel.checkOutTime || "11:00",
+        invoiceShowCustomLines: currentHotel.invoiceShowCustomLines ?? false,
+        invoiceLine1: currentHotel.invoiceLine1 ?? "A UNIT OF",
+        invoiceLine2: currentHotel.invoiceLine2 ?? "UTTARAKHAND HOTELS4U",
+        invoiceLine1Size: currentHotel.invoiceLine1Size ?? 14,
+        invoiceLine2Size: currentHotel.invoiceLine2Size ?? 16,
+        invoiceHotelNameColor: currentHotel.invoiceHotelNameColor || "#000000",
+        invoiceHeaderColor: currentHotel.invoiceHeaderColor || "#000000",
+        showInvoiceWatermark: currentHotel.showInvoiceWatermark ?? true,
+        restaurantGstEnabled: currentHotel.restaurantGstEnabled ?? false,
+        restaurantServiceChargeEnabled: currentHotel.restaurantServiceChargeEnabled ?? true,
+      });
+    }
+  }, [currentHotel]);
 
   const handleSave = async () => {
     if (!currentHotelId) return;
@@ -622,7 +647,7 @@ export function Settings() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 px-6 py-3 rounded-lg font-medium transition shadow-sm hover:shadow-md flex items-center justify-center gap-2 text-[white] disabled:opacity-70"
+                className="flex-1 px-6 py-3 rounded-lg font-medium transition shadow-sm hover:shadow-md flex items-center justify-center gap-2 text-[white] disabled:opacity-70 cursor-pointer"
                 style={{ background: "#B8860B" }}
               >
                 {saving ? "Saving..." : <><Save className="w-5 h-5" /> Save Settings</>}

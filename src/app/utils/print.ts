@@ -60,14 +60,43 @@ export function printHtml(html: string) {
     finalHtml = errorScript + html;
   }
 
-  // Browser print
-  const w = window.open('about:blank', '_blank');
-  if (!w) return;
-  w.document.write(finalHtml);
-  w.document.close();
-  w.focus();
-  setTimeout(() => {
-    w.print();
-    w.close();
-  }, 500);
+  // Create a hidden iframe for printing (Tauri-safe)
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document || iframe.contentDocument;
+  if (!doc) {
+    console.error('Failed to access iframe document for printing');
+    return;
+  }
+
+  doc.open();
+  doc.write(finalHtml);
+  doc.close();
+
+  // Wait for content (especially images like logo) to load then print
+  const triggerPrint = () => {
+    if (iframe.contentWindow) {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      
+      // Cleanup: remove iframe after small delay so print dialog stays open
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 500);
+    }
+  };
+
+  // Modern browsers and Tauri usually handle window.print() well on iframes
+  if (iframe.contentWindow) {
+    iframe.contentWindow.onload = triggerPrint;
+    // Fallback if onload doesn't fire or for specific content cases
+    setTimeout(triggerPrint, 800);
+  }
 }

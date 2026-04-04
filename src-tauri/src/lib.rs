@@ -4,6 +4,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_http::init()) // Fixed: HTTP and HTTPS both allowed
+        .plugin(tauri_plugin_printer_v2::init())
         .setup(|app| {
             app.handle().plugin(
                 tauri_plugin_log::Builder::default()

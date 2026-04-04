@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
@@ -21,6 +21,7 @@ import {
   UtensilsCrossed,
   FileText,
   ChevronRight,
+  ChevronLeft,
   Trash2,
   Tag,
   CreditCard,
@@ -29,7 +30,11 @@ import {
   Bed,
   RefreshCw,
   Send,
+  ArrowLeft,
 } from "lucide-react";
+
+// Added: Dynamic import check for silent printing in Tauri
+const isDesktop = typeof window !== 'undefined' && (!!(window as any).__TAURI__ || !!(window as any).__TAURI_INTERNALS__);
 
 const GOLD = "var(--accent-color, #C6A75E)";
 const DARKGOLD = "var(--primary, #A8832D)";
@@ -39,6 +44,7 @@ export function RestaurantPOS() {
   const navigate = useNavigate();
   const location = useLocation();
   const incomingRoomId = location.state?.roomId;
+  const incomingTableNumber = location.state?.tableNumber;
   const { user, setCurrentHotelId } = useAuth();
   const {
     restaurantCategories,
@@ -227,68 +233,68 @@ export function RestaurantPOS() {
 
   // Used only to debounce duplicate calls within the same render cycle
   const isFetchingRoomsRef = useRef(false);
+  const prevHotelIdRef = useRef<string>(selectedHotelId);
+
+  const loadRooms = useCallback(async (targetHotelId?: string) => {
+    const hotelId = targetHotelId || selectedHotelId;
+    if (!hotelId || isFetchingRoomsRef.current) return;
+    
+    isFetchingRoomsRef.current = true;
+    try {
+      console.log('[DEBUG] Fetching checked-in rooms for hotel:', hotelId);
+      const data = await getCheckedInRooms(hotelId);
+      setCheckedInRooms(data);
+
+      const roomsRes = await api.get("/restaurant/rooms", { params: { hotelId } });
+      setAllHotelsRooms(roomsRes.data?.data || []);
+
+      console.log('[DEBUG] Fetching stewards for hotel:', hotelId);
+      const stewardsRes = await api.get(`/stewards?hotelId=${hotelId}`, {
+        headers: { 'X-Hotel-ID': hotelId }
+      });
+      setStewards(stewardsRes.data.data || []);
+    } catch (err) {
+      console.error('[DEBUG] Error loading rooms/stewards:', err);
+    } finally {
+      isFetchingRoomsRef.current = false;
+    }
+  }, [selectedHotelId, getCheckedInRooms]);
 
   // Fixed: re-fetch rooms when selectedHotel changes
-  // Fixed: reset ref at effect entry so hotel switches always trigger a fresh fetch.
-  //        Previously the ref could be true from a prior hotel's in-flight request,
-  //        causing the new hotel's rooms to be silently skipped.
   useEffect(() => {
-    // Reset so hotel changes are never blocked by a previous in-flight call
-    isFetchingRoomsRef.current = false;
+    const hotelChanged = prevHotelIdRef.current !== selectedHotelId;
+    prevHotelIdRef.current = selectedHotelId;
 
-    if (isFetchingRoomsRef.current) {
-      console.log('[DEBUG] Skipping duplicate room/steward fetch for hotel:', selectedHotelId);
-      return; // guard: prevent duplicate calls in same tick
-    }
-    isFetchingRoomsRef.current = true;
-
-    // Clear stale rooms immediately so dropdown shows "Select Room" for new hotel
-    setCheckedInRooms([]);
-    setAllHotelsRooms([]);
-
-    // Only clear selection if we ARE NOT arriving from an explicit room navigation
-    if (!location.state?.roomId && !location.state?.tableNumber) {
+    // Only clear selection if we ARE NOT arriving from an explicit room/table navigation
+    // AND the hotel actually changed (manual switch)
+    const hasIncomingRoom = location.state?.roomId || location.state?.selectedRoomId;
+    const hasIncomingTable = location.state?.tableNumber || location.state?.selectedTableId;
+    
+    if (hotelChanged && !hasIncomingRoom && !hasIncomingTable) {
+      console.log("POS: Hotel changed manually, clearing selections.");
       setRoomId("");
       setRoomNumber("");
       setTableNumber("");
     }
 
-    console.log('[DEBUG] Fetching checked-in rooms for hotel:', selectedHotelId);
-    getCheckedInRooms(selectedHotelId)
-      .then(data => {
-        console.log('[DEBUG] Rooms fetch result for hotel', selectedHotelId, ':', data);
-        setCheckedInRooms(data);
-      })
-      .catch(err => {
-        console.error('[DEBUG] Error fetching rooms for hotel', selectedHotelId, err);
-      })
-      .finally(() => { isFetchingRoomsRef.current = false; });
+    // Always refresh rooms for the selected hotel
+    loadRooms(selectedHotelId);
+  }, [selectedHotelId, loadRooms]);
 
-    if (selectedHotelId) {
-      api.get("/restaurant/rooms", { params: { hotelId: selectedHotelId } })
-        .then(res => setAllHotelsRooms(res.data?.data || []))
-        .catch(console.error);
-    }
+  // Added: Listen for KOT updates (e.g. cancellation from KOT Wall) to refresh room statuses immediately
+  useEffect(() => {
+    const handleKotsUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const hotelId = customEvent.detail?.hotelId;
+      // Only refresh if the event is for the currently selected hotel or if all hotels are shown
+      if (!hotelId || hotelId === selectedHotelId) {
+        loadRooms(selectedHotelId);
+      }
+    };
 
-    // Fixed: use selectedHotelId instead of loggedIn hotelId — send X-Hotel-ID header
-    // so the backend returns rooms for the selected hotel, not the logged-in user's hotel
-    if (selectedHotelId) {
-      console.log('[DEBUG] Fetching stewards for hotel:', selectedHotelId);
-      api.get(`/stewards?hotelId=${selectedHotelId}`, {
-        headers: { 'X-Hotel-ID': selectedHotelId }
-      })
-        .then(res => {
-          console.log('[DEBUG] Stewards fetch result for hotel', selectedHotelId, ':', res.data.data);
-          setStewards(res.data.data || []);
-        })
-        .catch(err => {
-          console.error('[DEBUG] Error fetching stewards for hotel', selectedHotelId, err);
-        });
-    } else {
-      console.log('[DEBUG] No hotel selected, clearing stewards');
-      setStewards([]);
-    }
-  }, [selectedHotelId, getCheckedInRooms]);
+    window.addEventListener('restaurant:kots-updated', handleKotsUpdated);
+    return () => window.removeEventListener('restaurant:kots-updated', handleKotsUpdated);
+  }, [selectedHotelId, loadRooms]);
 
   // Boss Mode: fetch categories and menu items directly when hotel is switched
   const [localCategories, setLocalCategories] = useState<any[]>([]);
@@ -337,100 +343,130 @@ export function RestaurantPOS() {
 
   const activeCat = selectedCategory || null;
 
-  // Room detection via search query parameters (redirected from RoomSelector page)
+  // Read the passed data from navigation state using the user's specific keys
+  const { selectedRoomId, selectedTableId, selectedRoomName } = location.state || {};
+
+  // Initial mount detection log
   useEffect(() => {
-    const passedRoomId = searchParams.get('roomId');
-    const passedTableId = String(searchParams.get('tableId') || '').trim();
-    const availableRooms = activeHotel?.showAllRooms ? allRooms : checkedInRooms;
+    console.log("RestaurantPOS Mounted - Incoming Selection Data:", {
+      selectedRoomId,
+      selectedTableId,
+      selectedRoomName,
+      searchParams: Object.fromEntries(searchParams.entries())
+    });
+  }, []);
 
-    if (passedTableId) {
-      setTableNumber(passedTableId);
-      setRoomId(null as any);
-      setRoomNumber('');
-      setBookingId(null as any);
-      setGuestName('');
-
-      setSearchParams(
-        (prev) => {
-          const newParams = new URLSearchParams(prev);
-          newParams.delete('tableId');
-          return newParams;
-        },
-        { replace: true }
-      );
-      return;
-    }
-
-    if (passedRoomId && availableRooms.length > 0) {
-      const selectedRoom = availableRooms.find(r => r.id === passedRoomId);
-      if (selectedRoom) {
-        const currentBooking = selectedRoom.bookings?.find((b: any) => b.status === "checked_in");
-
-        setRoomId(selectedRoom.id);
-        setRoomNumber(selectedRoom.roomNumber);
-        setTableNumber(""); // Clear table if room selected
-
-        if (currentBooking) {
-          setBookingId(currentBooking.id);
-          setGuestName(currentBooking.guest?.name || "");
-        } else {
-          setBookingId("");
-          setGuestName(""); // Will default to "Walk-in" when saving order
-        }
-
-        const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms") || "[]";
-        let cleanedRooms: string[] = [];
-        try {
-          const parsed = JSON.parse(cleanedRaw);
-          cleanedRooms = Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
-        } catch {
-          cleanedRooms = [];
-        }
-        if (cleanedRooms.includes(selectedRoom.id)) {
-          clearDraftForCleanedRoom();
-          const updatedCleanedRooms = cleanedRooms.filter((id) => id !== selectedRoom.id);
-          localStorage.setItem("restaurant_cleaned_rooms", JSON.stringify(updatedCleanedRooms));
-        }
-
-        // Remove roomId but keep hotelId so hotel remains selected
-        setSearchParams(
-          (prev) => {
-            const newParams = new URLSearchParams(prev);
-            newParams.delete('roomId');
-            return newParams;
-          },
-          { replace: true }
-        );
-      }
-    }
-  }, [searchParams, checkedInRooms, allRooms, activeHotel?.showAllRooms, setSearchParams]);
-
+  // Selection detection via navigation state (User Click Specific Flow)
   useEffect(() => {
-    // Fixed: auto-select room passed from room card click
+    // Determine target selections from either the specific state keys (priority) or existing search parameters
+    const targetRoomId = selectedRoomId || searchParams.get('roomId');
+    const targetTableNumber = selectedTableId || String(searchParams.get('tableId') || '').trim();
+
+    if (!targetRoomId && !targetTableNumber) return;
+
+    // Identify available rooms to match against based on hotel filters
     const baseRooms = activeHotel?.showAllRooms ? (allHotelsRooms.length > 0 ? allHotelsRooms : allRooms) : checkedInRooms;
     const normalize = (id: any) => (id ? String(id).replace(/-/g, '').toLowerCase() : '');
     const normSelectedHotelId = normalize(selectedHotelId);
     const roomsToDisplay = baseRooms.filter(room => normalize(room.hotelId || selectedHotelId) === normSelectedHotelId);
 
-    if (incomingRoomId && roomsToDisplay.length > 0 && !isFetchingRoomsRef.current) {
-      const match = roomsToDisplay.find(r => r.id === incomingRoomId);
+    // Timing check: Wait for rooms or tables to load before attempting to apply selection
+    const isRoomTarget = !!targetRoomId;
+    const isTableTarget = !!targetTableNumber;
+    const roomsLoaded = roomsToDisplay.length > 0;
+    const tablesLoaded = restaurantTables.length > 0;
+
+    if (isRoomTarget && !roomsLoaded) {
+      console.log("POS: Waiting for rooms to load for auto-selection...");
+      return;
+    }
+    if (isTableTarget && !tablesLoaded) {
+       console.log("POS: Waiting for tables to load for auto-selection...");
+       return;
+    }
+
+    let processed = false;
+
+    // 1. Process Room Selection
+    if (targetRoomId) {
+      const match = roomsToDisplay.find(r => r.id === targetRoomId);
       if (match) {
+        console.log("POS: Auto-selecting Room:", match.roomNumber);
         setRoomId(match.id);
         setRoomNumber(match.roomNumber || "");
-        setTableNumber(""); // Clear table if room selected
+        setTableNumber("");
 
         const currentBooking = match.bookings?.find((b: any) => b.status === "checked_in") || checkedInRooms.find(cr => cr.id === match.id)?.bookings?.find((b: any) => b.status === "checked_in");
         setBookingId(currentBooking?.id || "");
         setGuestName(currentBooking?.guest?.name || "");
 
-        // Clear from location state to prevent forcing selection on subsequent renders
-        navigate(location.pathname + location.search, {
-          replace: true,
-          state: { ...location.state, roomId: undefined }
-        });
+        // Handle cleaned draft logic if needed
+        const cleanedRaw = localStorage.getItem("restaurant_cleaned_rooms") || "[]";
+        try {
+          const cleanedRooms = JSON.parse(cleanedRaw);
+          if (Array.isArray(cleanedRooms) && cleanedRooms.includes(match.id)) {
+            clearDraftForCleanedRoom();
+            const updated = cleanedRooms.filter((id) => id !== match.id);
+            localStorage.setItem("restaurant_cleaned_rooms", JSON.stringify(updated));
+          }
+        } catch {}
+        processed = true;
+      }
+    } 
+    // 2. Process Table Selection (if no room match)
+    else if (targetTableNumber) {
+      // Find the table that matches the target number/id
+      const tableMatch = restaurantTables.find(t => 
+        (t.hotelId === selectedHotelId || !t.hotelId) && 
+        String(t.name || "").trim().toLowerCase() === targetTableNumber.toLowerCase()
+      );
+
+      if (tableMatch) {
+         console.log("POS: Auto-selecting Table:", tableMatch.name);
+         setTableNumber(tableMatch.name);
+         setRoomId(null as any);
+         setRoomNumber("");
+         setBookingId(null as any);
+         setGuestName("");
+         processed = true;
       }
     }
-  }, [incomingRoomId, checkedInRooms, allHotelsRooms, allRooms, activeHotel?.showAllRooms, selectedHotelId, location.pathname, location.search, location.state, navigate]);
+
+    // Performance Cleanup: Clear the state flags once successfully processed
+    if (processed) {
+      console.log("POS: Auto-selection complete. Cleaning up navigation state.");
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete('roomId');
+      newParams.delete('tableId');
+      
+      const newQuery = newParams.toString();
+      const nextUrl = location.pathname + (newQuery ? `?${newQuery}` : "");
+      
+      navigate(nextUrl, {
+        replace: true,
+        state: { 
+          ...location.state, 
+          selectedRoomId: undefined,
+          selectedTableId: undefined,
+          selectedRoomName: undefined 
+        }
+      });
+    }
+  }, [
+    selectedRoomId,
+    selectedTableId,
+    searchParams, 
+    checkedInRooms, 
+    allHotelsRooms, 
+    allRooms, 
+    restaurantTables,
+    activeHotel?.showAllRooms, 
+    selectedHotelId, 
+    location.pathname, 
+    location.search, 
+    location.state, 
+    navigate
+  ]);
 
   const filteredItems = useMemo(() => {
     // In Boss Mode, use directly-fetched items for the selected hotel
@@ -593,7 +629,7 @@ export function RestaurantPOS() {
   const totalQty = cart.reduce((sum, item) => sum + Number(item.quantity), 0);
 
   const gst = activeHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
-  const serviceCharge = activeHotel?.restaurantServiceChargeEnabled ? subtotal * 0.10 : 0;
+  const serviceCharge = (activeHotel?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0;
   const total = subtotal + gst + serviceCharge;
 
   const formatReceiptDateTime = (value?: string) => {
@@ -800,7 +836,7 @@ export function RestaurantPOS() {
     setIsProcessing(true);
     try {
       const orderData = {
-        hotelId: selectedHotelId || currentHotelId, // Fixed: KOT now created under selectedHotelId not loggedIn hotelId
+        hotelId: selectedHotelId || currentHotelId,
         items: cart,
         discount,
         guestName: guestName || "Walk-in",
@@ -813,14 +849,25 @@ export function RestaurantPOS() {
         status: "pending"
       };
 
+      let savedOrderId = activeOrderId;
       if (activeOrderId) {
         await updateOrder(activeOrderId, orderData);
         toast.success("Order updated successfully");
       } else {
-        await addOrder(orderData);
+        const res = await addOrder(orderData);
+        savedOrderId = res.id;
         toast.success("Order created successfully");
       }
+
+      // Automatically generate KOT record in database
+      let generatedKOT: any = null;
+      if (savedOrderId) {
+        const res = await generateKOTAndInvoice(savedOrderId, selectedHotelId || currentHotelId);
+        generatedKOT = res?.kot;
+      }
+
       resetPOS();
+      return generatedKOT;
     } catch (e: any) {
       toast.error(e.message || "Failed to save order");
     } finally {
@@ -926,7 +973,7 @@ export function RestaurantPOS() {
   const printThermalBill = (invoice: any) => {
     const thermalSubtotal = Number(invoice?.subtotal ?? subtotal ?? 0);
     const thermalGst = activeHotel?.restaurantGstEnabled ? thermalSubtotal * 0.05 : 0;
-    const thermalService = activeHotel?.restaurantServiceChargeEnabled ? thermalSubtotal * 0.10 : 0;
+    const thermalService = (activeHotel?.restaurantServiceChargeEnabled ?? true) ? thermalSubtotal * 0.10 : 0;
     const thermalNet = thermalSubtotal + thermalGst + thermalService;
     const printTableNumber = invoice?.restaurantOrder?.tableNumber || tableNumber || "-";
     const printRoomNumber = invoice?.restaurantOrder?.room?.roomNumber || roomNumber || "";
@@ -1001,11 +1048,6 @@ export function RestaurantPOS() {
   const printThermalKOT = async (kot: any) => {
     try {
       setIsProcessing(true); // Use isProcessing for saving/printing
-    const reservedPrintWindow = window.open("about:blank", "_blank");
-      if (!reservedPrintWindow) {
-        toast.error("Popup blocked. Please allow popups to print KOT.");
-        return;
-      }
 
       let finalKot = kot;
       const selectedRoom = checkedInRooms.find(r => r.id === roomId);
@@ -1143,7 +1185,7 @@ export function RestaurantPOS() {
                 gap: 0;
                 margin: 1px 0;
               }
-              .meta-label { width: 58px; }
+              .meta-label { width: 75px; }
               .meta-colon { width: 10px; }
               .meta-value {
                 flex: 1;
@@ -1158,11 +1200,10 @@ export function RestaurantPOS() {
               }
               .item-row {
                 padding-left: 4px;
-                margin: 1px 0;
+                margin: 1.5px 0;
                 word-break: break-word;
+                font-weight: 600;
               }
-              .item-prefix { font-weight: 400; }
-              .item-name { font-weight: 700; }
               @media print {
                 body * { visibility: hidden; }
                 .kot-slip, .kot-slip * { visibility: visible; }
@@ -1173,17 +1214,18 @@ export function RestaurantPOS() {
           <body>
             <div class="kot-slip">
               <hr class="dash" />
-              <div class="kot-title">${kotHotelName}</div>
-              <hr class="dash" />
+              <div class="kot-title">test</div>
               <div class="kot-title">New GUEST KOT</div>
               <hr class="dash" />
               <div class="table-room">${kotTableOrRoom}</div>
               <hr class="dash" />
+              <div class="meta-row"><span class="meta-label">KOT Number</span><span class="meta-colon">:</span><span class="meta-value">${finalKot.kotNumber || "102"}</span></div>
               <div class="meta-row"><span class="meta-label">KOT Date</span><span class="meta-colon">:</span><span class="meta-value">${kotDate}</span></div>
               <div class="meta-row"><span class="meta-label">Steward</span><span class="meta-colon">:</span><span class="meta-value">${kotSteward}</span></div>
               <hr class="dash" />
-              ${normalizedItems.map((item: any) => `
-                <div class="item-row"><span class="item-prefix">${Number(item.quantity || 0)}  -</span><span class="item-name">${item.itemName || "-"}</span></div>
+              ${normalizedItems.map((item: any, idx: number) => `
+                <div class="item-row">${idx + 1}. ${item.itemName || "-"} (x${Number(item.quantity || 0)})</div>
+                ${item.specialNote ? `<div style="font-size: 11px; font-style: italic; padding-left: 15px;">* ${item.specialNote}</div>` : ""}
               `).join("")}
               <hr class="dash" />
             </div>
@@ -1191,46 +1233,64 @@ export function RestaurantPOS() {
         </html>
       `;
 
-      if (reservedPrintWindow) {
-        reservedPrintWindow.document.write(html);
-        reservedPrintWindow.document.close();
-        const triggerPrint = () => {
-          try {
-            reservedPrintWindow.focus();
-            reservedPrintWindow.print();
-          } catch {
-            // Best-effort print trigger for browser popup fallback.
-          }
-        };
-
-        reservedPrintWindow.onload = () => {
-          triggerPrint();
-        };
-
-        reservedPrintWindow.onafterprint = () => {
-          try {
-            reservedPrintWindow.close();
-          } catch {
-            // Ignore close errors for stricter popup policies.
-          }
-        };
-
-        // Fallback for browsers where onload/onafterprint may not fire reliably.
-        setTimeout(() => {
-          triggerPrint();
-        }, 400);
-        setTimeout(() => {
-          try {
-            if (!reservedPrintWindow.closed) {
-              reservedPrintWindow.close();
-            }
-          } catch {
-            // Ignore close errors for stricter popup policies.
-          }
-        }, 3000);
-      } // reservedPrintWindow is always truthy; guard above ensures this
-
       setShowKOTPreview(false);
+
+      if (isDesktop) {
+        try {
+          console.log("POS: Attempting silent KOT print via Tauri invoke.");
+          const { invoke } = await import("@tauri-apps/api/core");
+          
+          await invoke("plugin:printer|print_html", {
+            html: html,
+            printerName: "", // Use system default (camelCase)
+            printerSettings: {
+              silent: true,
+              paperSize: "A4", // Thermal-friendly (camelCase)
+            }
+          });
+          resetPOS();
+          await refreshAll(true);
+          return;
+        } catch (e) {
+          console.warn("Silent print failed:", e);
+          toast.error("Silent printing failed. Showing print dialog instead.");
+        }
+      }
+
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow?.document || iframe.contentDocument;
+      if (!doc) throw new Error("Failed to access iframe document for KOT print");
+
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      const triggerPrint = () => {
+        if (iframe.contentWindow) {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+          
+          setTimeout(() => {
+            if (document.body.contains(iframe)) {
+              document.body.removeChild(iframe);
+            }
+          }, 500);
+        }
+      };
+
+      if (iframe.contentWindow) {
+        // Since we are showing a dialog here, we give it a tiny moment to layout
+        setTimeout(triggerPrint, 20);
+      }
+
       resetPOS();
       await refreshAll(true); // Refresh orders after KOT generation
     } catch (err: any) {
@@ -1244,7 +1304,7 @@ export function RestaurantPOS() {
   const printA4Invoice = (invoice: any) => {
     const a4Subtotal = Number(invoice?.subtotal ?? subtotal ?? 0);
     const a4Gst = activeHotel?.restaurantGstEnabled ? a4Subtotal * 0.05 : 0;
-    const a4Service = activeHotel?.restaurantServiceChargeEnabled ? a4Subtotal * 0.10 : 0;
+    const a4Service = (activeHotel?.restaurantServiceChargeEnabled ?? true) ? a4Subtotal * 0.10 : 0;
     const a4Net = a4Subtotal + a4Gst + a4Service;
     const printTableNumber = invoice?.restaurantOrder?.tableNumber || tableNumber || "N/A";
     const printRoomNumber = invoice?.restaurantOrder?.room?.roomNumber || roomNumber || "N/A";
@@ -1306,11 +1366,14 @@ export function RestaurantPOS() {
   };
 
   const handleBack = () => {
-    if (window.history.length > 1) {
-      navigate(-1);
-      return;
-    }
-    navigate(user?.role === "admin" ? "/admin/restaurant/rooms" : "/hotel/restaurant/rooms", { replace: true });
+    // Robust navigation: super_admin and admin go to /admin, others to /hotel
+    const roleBase = isH4U ? "/admin" : "/hotel";
+    const target = mode === 'modify' 
+      ? `${roleBase}/restaurant/kots` 
+      : `${roleBase}/restaurant/rooms`;
+      
+    console.log(`POS: Navigating back to ${target} (role: ${user?.role})`);
+    navigate(target, { replace: true });
   };
 
   return (
@@ -1319,9 +1382,10 @@ export function RestaurantPOS() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleBack}
-            className="h-8 w-8 border border-[#8d8d8d] bg-[#f7f5ee] flex items-center justify-center transition-shadow hover:shadow-md"
+            className="p-1 hover:opacity-70 transition-opacity flex items-center justify-center -ml-1 cursor-pointer"
+            title="Back"
           >
-            <ChevronRight className="w-4 h-4 rotate-180" />
+            <ArrowLeft className="w-6 h-6 text-[#222]" />
           </button>
           <div className="text-[15px] font-semibold">{mode === 'modify' ? 'Modify KOT' : 'Restaurant Billing'}</div>
         </div>
@@ -1730,8 +1794,9 @@ export function RestaurantPOS() {
 
           <div className="flex flex-wrap justify-end gap-2">
             <button
-              disabled={isProcessing || cart.length === 0}
+              disabled={isProcessing || cart.length === 0 || (mode === 'modify' && !isH4U && !(systemSettings?.enableRestaurantModifyKOT ?? false))}
               onClick={mode === 'modify' ? handleUpdateKOT : handleGenerateKOT}
+              style={{ cursor: (isProcessing || cart.length === 0 || (mode === 'modify' && !isH4U && !(systemSettings?.enableRestaurantModifyKOT ?? false))) ? 'not-allowed' : 'pointer' }}
               className="h-9 px-4 border border-[#8d8d8d] bg-[#f5f5f5] text-[12px] font-semibold disabled:opacity-50"
             >
               {mode === 'modify' ? 'Update KOT' : 'Generate KOT'}
@@ -1739,6 +1804,7 @@ export function RestaurantPOS() {
             <button
               disabled={isProcessing || cart.length === 0}
               onClick={handlePreviewBill}
+              style={{ cursor: 'pointer' }}
               className="h-9 px-4 border border-[#8d8d8d] bg-[#f5f5f5] text-[12px] font-semibold disabled:opacity-50"
             >
               Generate Bill
@@ -1748,6 +1814,7 @@ export function RestaurantPOS() {
               onClick={() => {
                 handlePreviewBill();
               }}
+              style={{ cursor: 'pointer' }}
               className="h-9 px-4 border border-[#8d8d8d] bg-[#f5f5f5] text-[12px] font-semibold disabled:opacity-50"
             >
               Generate Invoice
@@ -1827,18 +1894,40 @@ export function RestaurantPOS() {
                 onClick={() => setShowKOTPreview(false)}
                 className="flex-1 py-3 rounded-xl text-sm font-medium border transition-all"
                 style={{
-                  borderColor: "#e2e8f0", // Replaced T.border
-                  color: DARKGOLD, // Replaced T.darkGold
+                  borderColor: "#e2e8f0",
+                  color: DARKGOLD,
+                  cursor: 'pointer'
                 }}
               >
                 Close
               </button>
               <button
-                onClick={() => printThermalKOT(kotToPreview)}
+                onClick={async () => {
+                  if (isProcessing) return;
+                  
+                  let officialKOT = null;
+
+                  // For new/draft orders, save them (this will now also generate the database KOT and return it)
+                  if (kotToPreview.id === "draft" && !activeOrderId) {
+                    officialKOT = await handleSaveOrder();
+                  } else if (activeOrderId) {
+                    // For modifications, generate KOT for the existing order and reset POS
+                    const res = await generateKOTAndInvoice(activeOrderId, selectedHotelId || currentHotelId);
+                    officialKOT = res?.kot;
+                    resetPOS();
+                  }
+                  
+                  // Print the official KOT (with real KOT number) if successfully generated, 
+                  // otherwise fallback to printing the preview slip.
+                  printThermalKOT(officialKOT || kotToPreview);
+                  
+                  setShowKOTPreview(false);
+                }}
                 disabled={isProcessing}
                 className="flex-1 py-3 rounded-xl text-sm font-medium text-white flex items-center justify-center gap-2"
                 style={{
-                  background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})`, // Replaced T.gold, T.darkGold
+                  background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})`,
+                  cursor: 'pointer'
                 }}
               >
                 <Printer className="w-4 h-4" />
@@ -1937,6 +2026,7 @@ export function RestaurantPOS() {
                 disabled={isProcessing}
                 onClick={() => handleConfirmGenerateBill('generate')}
                 className="flex-1 min-w-[120px] py-3 bg-[#C6A75E] hover:bg-[#A8832D] text-white rounded-lg font-bold text-base transition-colors disabled:opacity-70 flex justify-center items-center"
+                style={{ cursor: 'pointer' }}
               >
                 {isProcessing ? <RefreshCw className="w-5 h-5 animate-spin" /> : "Confirm Order"}
               </button>
@@ -1944,6 +2034,7 @@ export function RestaurantPOS() {
                 disabled={isProcessing}
                 onClick={() => handleConfirmGenerateBill('print')}
                 className="flex-1 min-w-[120px] py-3 border-2 border-[#C6A75E] text-[#C6A75E] hover:bg-[#C6A75E]/5 rounded-lg font-bold text-base transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+                style={{ cursor: 'pointer' }}
               >
                 {isProcessing ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Printer className="w-5 h-5" />}
                 Thermal Bill
@@ -1952,6 +2043,7 @@ export function RestaurantPOS() {
                 disabled={isProcessing}
                 onClick={() => handleConfirmGenerateBill('invoice')}
                 className="flex-1 min-w-[120px] py-3 border-2 border-slate-800 text-slate-800 hover:bg-slate-50 rounded-lg font-bold text-base transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+                style={{ cursor: 'pointer' }}
               >
                 {isProcessing ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Printer className="w-5 h-5" />}
                 A4 Invoice
@@ -1960,6 +2052,7 @@ export function RestaurantPOS() {
                 disabled={isProcessing}
                 onClick={() => handleConfirmGenerateBill('send')}
                 className="flex-1 min-w-[120px] py-3 bg-[#C6A75E] hover:bg-[#A8832D] text-white rounded-lg font-bold text-base transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+                style={{ cursor: 'pointer' }}
               >
                 {isProcessing ? (
                   <RefreshCw className="w-5 h-5 animate-spin" />

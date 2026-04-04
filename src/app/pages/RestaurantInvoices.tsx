@@ -238,7 +238,7 @@ export default function RestaurantInvoices() {
         const selectedHotel = hotels.find(h => h.id === inv.hotelId);
         const subtotal = Number(inv.subtotal || 0);
         const gst = selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
-        const serviceCharge = selectedHotel?.restaurantServiceChargeEnabled ? subtotal * 0.10 : 0;
+        const serviceCharge = (selectedHotel?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0;
         const netPayable = subtotal + gst + serviceCharge;
         const tableNo = getNonEmptyValue(
             inv.restaurantOrder?.tableNumber,
@@ -326,7 +326,7 @@ export default function RestaurantInvoices() {
                 const selectedHotel = hotels.find(h => h.id === inv.hotelId);
                 const subtotal = Number(inv.subtotal || 0);
                 const gst = selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
-                const serviceCharge = selectedHotel?.restaurantServiceChargeEnabled ? subtotal * 0.10 : 0;
+                const serviceCharge = (selectedHotel?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0;
                 const netPayable = subtotal + gst + serviceCharge;
                 const tableNo = getNonEmptyValue(
                         inv.restaurantOrder?.tableNumber,

@@ -25,6 +25,8 @@ tauri = { version = "2.10.3", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-process = "2"
 tauri-plugin-http = "2"
+tauri-plugin-printer-v2 = "0.2.4"
+# tauri-plugin-printer = "1.0.10"
 # Fixed: HTTP and HTTPS both allowed
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
