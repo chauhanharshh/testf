@@ -343,7 +343,7 @@ export function RestaurantRoomSelector() {
         const fetchDestOptions = async () => {
             try {
                 const [roomsRes, tablesRes] = await Promise.all([
-                    api.get('/restaurant/checked-in-rooms', { 
+                    api.get('/restaurant/rooms', { 
                         params: { hotelId: destHotelId } 
                     }),
                     api.get('/restaurant/tables', { 
