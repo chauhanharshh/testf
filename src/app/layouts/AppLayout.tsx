@@ -62,7 +62,17 @@ export function AppLayout({
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 1024px)");
+  const isMobile = useMediaQuery("(max-width: 768px)");
+  const isTablet = useMediaQuery("(min-width: 769px) and (max-width: 1024px)");
+
+  // Sync collapsed state with tablet view
+  useEffect(() => {
+    if (isTablet) {
+      setSidebarCollapsed(true);
+    } else if (!isMobile) {
+      setSidebarCollapsed(false);
+    }
+  }, [isTablet, isMobile]);
 
   const shouldShowLicenseFooter = useMemo(() => {
     if (!licenseExpiryDate || isSuperAdmin || !user) return false;
@@ -194,7 +204,7 @@ export function AppLayout({
           }
         `}
       </style>
-      {/* Desktop Sidebar */}
+      {/* Desktop/Tablet Sidebar */}
       {!isMobile && (
         <div className="print:hidden h-full">
           <SidebarComponent
@@ -219,17 +229,19 @@ export function AppLayout({
             className={`fixed top-0 bottom-0 left-0 z-[101] transition-transform duration-300 ease-in-out ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
               }`}
           >
-            <SidebarComponent
-              collapsed={false}
-              onToggle={() => setMobileMenuOpen(false)}
-            />
+            <div className="h-full w-[280px]">
+              <SidebarComponent
+                collapsed={false}
+                onToggle={() => setMobileMenuOpen(false)}
+              />
+            </div>
           </div>
         </>
       )}
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden print:overflow-visible print:h-auto">
         <div className="print:hidden flex-shrink-0">
-          <TopNavbar title={title} onMenuClick={isMobile ? () => setMobileMenuOpen(true) : undefined} />
+          <TopNavbar title={title} onMenuClick={() => setMobileMenuOpen(true)} />
         </div>
         <main
           className="flex-1 overflow-y-auto print:overflow-visible print:h-auto"

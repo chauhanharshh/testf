@@ -125,7 +125,7 @@ function RoomPicker({
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
         {available.map((r) => (
           <button
             key={r.id}
@@ -477,7 +477,7 @@ export function CheckIn() {
   if (mode === "walkin") {
     return (
       <AppLayout title="Check-In" requiredRole="hotel">
-        <div className="max-w-2xl space-y-5">
+        <div className="max-w-2xl mx-auto space-y-4 sm:space-y-5">
           {/* Back + progress */}
           <div className="flex items-center gap-4">
             <button
@@ -678,7 +678,7 @@ export function CheckIn() {
 
               {/* Step 2: Guest details */}
               {step === "guest" && (
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="col-span-2">
                     <label
                       className="block text-xs font-bold mb-1 uppercase tracking-wide"
@@ -916,7 +916,7 @@ export function CheckIn() {
                   </div>
 
                   {/* Other Details Section */}
-                  <div className="col-span-2 mt-4">
+                  <div className="col-span-2 mt-4 text-left">
                     <div
                       className="p-4 rounded-xl space-y-4"
                       style={{ background: "#FBFAF8", border: `1px solid ${BORDER}` }}
@@ -925,31 +925,39 @@ export function CheckIn() {
                         <FileText className="w-4 h-4" /> Other Details
                       </h3>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                            Billing Company Name (Optional)
+                            Company (Optional)
                           </label>
-                          <input
-                            className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
+                          <select
+                            className="w-full px-3 py-2.5 rounded-lg outline-none text-sm bg-white"
                             style={{ border: `1px solid ${BORDER}` }}
-                            value={form.companyName || ""}
-                            onChange={(e) => f("companyName", e.target.value)}
-                            placeholder="If billing to a company"
-                            disabled={!!form.companyId}
-                          />
+                            value={form.companyId || ""}
+                            onChange={(e) => {
+                              const cid = e.target.value;
+                              const comp = companies.find(c => c.id === cid);
+                              f("companyId", cid);
+                              f("companyName", comp?.name || "");
+                              f("companyGst", comp?.gstNumber || "");
+                            }}
+                          >
+                            <option value="">-- No Corporate Client --</option>
+                            {companies.filter(c => c.isActive).map(c => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
                         </div>
                         <div>
                           <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
                             Company GST (Optional)
                           </label>
                           <input
-                            className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
+                            className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-gray-50"
                             style={{ border: `1px solid ${BORDER}` }}
                             value={form.companyGst || ""}
-                            onChange={(e) => f("companyGst", e.target.value)}
-                            placeholder="GSTIN"
-                            disabled={!!form.companyId}
+                            readOnly
+                            placeholder="GST from company profile"
                           />
                         </div>
                         <div>
@@ -987,8 +995,8 @@ export function CheckIn() {
                             onChange={(e) => f("purposeOfVisit", e.target.value)}
                             required
                           >
-                            <option value="Business">Business</option>
                             <option value="Tourism">Tourism</option>
+                            <option value="Business">Business</option>
                             <option value="Religious Visit">Religious Visit</option>
                             <option value="Family Visit">Family Visit</option>
                             <option value="Official Work">Official Work</option>
@@ -1045,7 +1053,7 @@ export function CheckIn() {
                             placeholder="UP07 AB 1234"
                           />
                         </div>
-                        <div className="col-span-2">
+                        <div className="col-span-1 md:col-span-2">
                           <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
                             Remarks
                           </label>

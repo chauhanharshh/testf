@@ -92,26 +92,25 @@ export function LoginPage() {
   }
 
   return (
-    <div className="h-full flex flex-col items-center justify-center p-4" style={{ background: "#f5f0e8", paddingTop: "38px" }}>
-      <div className="w-full" style={{ maxWidth: "420px" }}>
+    <div className="h-full flex flex-col items-center justify-center p-4 sm:p-6" style={{ background: "#f5f0e8", paddingTop: "5vh" }}>
+      <div className="w-full max-w-[420px]">
         {/* Logo and Header */}
-        <div className="text-center mb-4">
-          <div className="flex justify-center" style={{ marginTop: 0 }}>
+        <div className="text-center mb-6">
+          <div className="flex justify-center mb-2">
             <img
               src={displayLogoUrl}
               alt="Hotel Logo"
-              className="object-contain"
-              style={{ width: "198px", height: "198px", borderRadius: "50%", objectFit: "contain", background: "transparent", mixBlendMode: "multiply", imageRendering: "crisp-edges", display: "block", margin: "0 auto", marginTop: 0 }}
+              className="object-contain w-[140px] h-[140px] sm:w-[198px] sm:h-[198px]"
+              style={{ borderRadius: "50%", objectFit: "contain", background: "transparent", mixBlendMode: "multiply", imageRendering: "crisp-edges", display: "block", margin: "0 auto" }}
               onError={handleLogoImageError}
             />
           </div>
 
           <h1
-            className="mt-2"
+            className="mt-2 text-3xl sm:text-[2.2rem]"
             style={{
               fontFamily: "Times New Roman, serif",
               color: "#b8963e",
-              fontSize: "2.2rem",
               lineHeight: 1.15,
             }}
           >
@@ -119,12 +118,11 @@ export function LoginPage() {
           </h1>
 
           <p
-            className="mt-1 text-sm"
+            className="mt-1 text-xs sm:text-sm"
             style={{
               fontFamily: "Georgia, serif",
               color: "#334155",
               letterSpacing: "0.5px",
-              fontSize: "0.9rem",
             }}
           >
             Property Management System
@@ -133,12 +131,7 @@ export function LoginPage() {
 
         {/* Login Card */}
         <div
-          className="bg-white border border-[#e8e2d8]"
-          style={{
-            borderRadius: "12px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.08)",
-            padding: "32px 40px",
-          }}
+          className="bg-white border border-[#e8e2d8] rounded-xl shadow-lg p-6 sm:p-10"
         >
           <h2
             className="text-2xl mb-6 text-center"

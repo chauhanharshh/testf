@@ -688,11 +688,14 @@ export function AdminSidebar({ collapsed, onToggle }: SidebarProps) {
             (e.currentTarget.style.backgroundColor = "rgba(255,255,255,0.05)")
           }
         >
-          {collapsed ? (
-            <ChevronRight className="w-5 h-5" />
-          ) : (
-            <X className="w-5 h-5" />
-          )}
+          <X className="w-5 h-5 md:hidden" />
+          <div className="hidden md:block">
+            {collapsed ? (
+              <ChevronRight className="w-5 h-5" />
+            ) : (
+              <ChevronLeft className="w-5 h-5" />
+            )}
+          </div>
         </button>
       </div>
 

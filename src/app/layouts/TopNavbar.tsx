@@ -38,20 +38,20 @@ export function TopNavbar({ title, onMenuClick }: TopNavbarProps) {
       } as any}
     >
       {/* Left: Menu Toggle + Title + Hotel */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         {onMenuClick && (
           <button
             onClick={onMenuClick}
-            className="lg:hidden p-2.5 -ml-2 rounded-lg transition-colors hover:bg-gray-100 active:bg-gray-200"
+            className="md:hidden p-2 -ml-1 rounded-lg transition-colors hover:bg-gray-100 active:bg-gray-200"
             style={{ color: "var(--accent-color, #C6A75E)" }}
           >
-            <Menu className="w-6 h-6" />
+            <Menu className="w-5 h-5" />
           </button>
         )}
         
         {/* Logo in Header */}
         {currentHotel && (
-          <div className="hidden sm:flex w-10 h-10 items-center justify-center flex-shrink-0 bg-white rounded-lg border border-[#E5E1DA] p-1 shadow-sm">
+          <div className="hidden md:flex w-10 h-10 items-center justify-center flex-shrink-0 bg-white rounded-lg border border-[#E5E1DA] p-1 shadow-sm">
             <img
               src={logoUrl}
               alt="Logo"
@@ -63,14 +63,14 @@ export function TopNavbar({ title, onMenuClick }: TopNavbarProps) {
 
         <div className="min-w-0">
           <h1
-            className="text-lg sm:text-2xl font-semibold leading-tight truncate"
+            className="text-base sm:text-xl md:text-2xl font-semibold leading-tight truncate max-w-[150px] sm:max-w-none"
             style={{ fontFamily: "Times New Roman, serif", color: "#7a5c00" }}
           >
             {title}
           </h1>
           {currentHotel && (
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[10px] sm:text-xs truncate max-w-[120px] sm:max-w-none font-medium" style={{ color: "var(--accent-color, #A8832D)" }}>
+              <span className="text-[9px] sm:text-xs truncate max-w-[100px] sm:max-w-none font-medium" style={{ color: "var(--accent-color, #A8832D)" }}>
                 {brandName}
               </span>
             </div>

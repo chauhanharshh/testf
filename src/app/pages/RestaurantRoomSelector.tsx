@@ -20,6 +20,16 @@ export function RestaurantRoomSelector() {
     const [roomToClean, setRoomToClean] = useState<any | null>(null);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: any } | null>(null);
     const clickTimersRef = useRef<Record<string, NodeJS.Timeout>>({});
+
+    // Added: Shift KOT states
+    const [showShiftModal, setShowShiftModal] = useState(false);
+    const [shiftSource, setShiftSource] = useState<any>(null);
+    const [destHotelId, setDestHotelId] = useState<string>(currentHotelId || "");
+    const [destType, setDestType] = useState<'room' | 'table'>('room');
+    const [destId, setDestId] = useState('');
+    const [destRooms, setDestRooms] = useState<any[]>([]);
+    const [destTables, setDestTables] = useState<any[]>([]);
+    const [isShifting, setIsShifting] = useState(false);
     
     // Polling and Status State
     const [roomStatuses, setRoomStatuses] = useState<Record<string, 'FREE' | 'ACTIVE_KOT' | 'BILLED'>>({});
@@ -326,6 +336,31 @@ export function RestaurantRoomSelector() {
         };
     }, [fetchRoomAndKotData, fetchRoomStatuses]);
 
+    // Fetch rooms/tables when dest hotel changes for Shift KOT modal
+    useEffect(() => {
+        if (!showShiftModal || !destHotelId) return;
+
+        const fetchDestOptions = async () => {
+            try {
+                const [roomsRes, tablesRes] = await Promise.all([
+                    api.get('/restaurant/checked-in-rooms', { 
+                        params: { hotelId: destHotelId } 
+                    }),
+                    api.get('/restaurant/tables', { 
+                        params: { hotelId: destHotelId } 
+                    })
+                ]);
+                setDestRooms(roomsRes.data?.data || []);
+                setDestTables(tablesRes.data?.data || []);
+            } catch (err) {
+                console.error('Fetch dest options error:', err);
+                toast.error("Failed to fetch destination options");
+            }
+        };
+
+        fetchDestOptions();
+    }, [destHotelId, showShiftModal]);
+
     const getPosPath = () => {
         return user?.role === "admin" ? "/admin/restaurant/pos" : "/hotel/restaurant/pos";
     };
@@ -436,6 +471,40 @@ export function RestaurantRoomSelector() {
             handleRoomSelect(room);
             delete clickTimersRef.current[roomId];
         }, 220);
+    };
+
+    const handleShiftKOT = async () => {
+        if (!destId) {
+            toast.error('Please select destination room or table');
+            return;
+        }
+
+        try {
+            setIsShifting(true);
+
+            await api.post('/restaurant/kots/shift', {
+                sourceType: shiftSource.type,
+                sourceId: shiftSource.type === 'room' ? shiftSource.item.id : shiftSource.item.roomNumber,
+                sourceHotelId: shiftSource.item.hotelId,
+                destType,
+                destId,
+                destHotelId,
+            });
+
+            toast.success('KOT(s) transferred successfully');
+            setShowShiftModal(false);
+            setShiftSource(null);
+            setDestId('');
+
+            // Refresh room and KOT data immediately
+            await fetchRoomAndKotData();
+            await fetchRoomStatuses();
+
+        } catch (err: any) {
+            toast.error('Failed to shift KOT: ' + (err.response?.data?.error || err.message));
+        } finally {
+            setIsShifting(false);
+        }
     };
 
     const handleContextMenu = (event: React.MouseEvent, item: any) => {
@@ -597,9 +666,9 @@ export function RestaurantRoomSelector() {
 
     const SkeletonGrid = ({ count = 10 }: { count?: number }) => {
         return (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6">
                 {Array.from({ length: count }).map((_, i) => (
-                    <div key={i} className="aspect-square bg-white rounded-none border border-slate-200 p-4 animate-pulse">
+                    <div key={i} className="aspect-square bg-white rounded-none border border-slate-200 p-3 sm:p-4 animate-pulse">
                         <div className="flex justify-between items-start mb-4">
                             <div className="h-6 w-10 bg-slate-100 rounded-sm" />
                             <div className="h-4 w-4 bg-slate-100 rounded-full" />
@@ -691,7 +760,7 @@ export function RestaurantRoomSelector() {
                                                         <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">{hotelGroup.hotelName}</h3>
                                                     </div>
                                                 )}
-                                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
+                                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6">
                                                     {hotelGroup.tables.map((t: any) => {
                                                         const table = {
                                                             id: `table:${hotelGroup.hotelId}:${t.name}`,
@@ -706,7 +775,7 @@ export function RestaurantRoomSelector() {
                                                             : cardStatus === 'BILLED' 
                                                             ? { bg: '#F59E0B', text: '#ffffff' } 
                                                             : { bg: '#3B82F6', text: '#ffffff' };
-
+ 
                                                         return (
                                                             <button
                                                                 key={table.id}
@@ -714,11 +783,11 @@ export function RestaurantRoomSelector() {
                                                                 onDoubleClick={() => handleRoomCardDoubleClick(table)}
                                                                 onContextMenu={(e) => handleContextMenu(e, table)}
                                                                 style={{ backgroundColor: styles.bg, color: styles.text }}
-                                                                className="aspect-square p-5 rounded-none border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col justify-between relative overflow-hidden group"
+                                                                className="aspect-square p-3 sm:p-5 rounded-none border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col justify-between relative overflow-hidden group"
                                                             >
-                                                                <p className="text-xl font-bold leading-tight">Table {table.roomNumber}</p>
-                                                                <div className="pt-4 border-t border-white/20">
-                                                                    <p className="text-base font-semibold opacity-90 truncate">Walk-in</p>
+                                                                <p className="text-base sm:text-xl font-bold leading-tight">Table {table.roomNumber}</p>
+                                                                <div className="pt-2 sm:pt-4 border-t border-white/20">
+                                                                    <p className="text-xs sm:text-base font-semibold opacity-90 truncate">Walk-in</p>
                                                                 </div>
                                                             </button>
                                                         );
@@ -739,7 +808,7 @@ export function RestaurantRoomSelector() {
                                                     <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">{group.hotelName}</h3>
                                                 </div>
                                             )}
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6">
                                                 {group.rooms.map((room: any) => {
                                                     const cardStatus = getCardStatus(room);
                                                     const styles = cardStatus === 'ACTIVE_KOT' 
@@ -747,7 +816,7 @@ export function RestaurantRoomSelector() {
                                                         : cardStatus === 'BILLED' 
                                                         ? { bg: '#F59E0B', text: '#ffffff' } 
                                                         : { bg: '#3B82F6', text: '#ffffff' };
-
+ 
                                                     return (
                                                         <button
                                                             key={room.id}
@@ -755,11 +824,11 @@ export function RestaurantRoomSelector() {
                                                             onDoubleClick={() => handleRoomCardDoubleClick(room)}
                                                             onContextMenu={(e) => handleContextMenu(e, room)}
                                                             style={{ backgroundColor: styles.bg, color: styles.text }}
-                                                            className="aspect-square p-5 rounded-none border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col justify-between relative overflow-hidden group"
+                                                            className="aspect-square p-3 sm:p-5 rounded-none border-none shadow-sm hover:shadow-md transition-all text-left flex flex-col justify-between relative overflow-hidden group"
                                                         >
-                                                            <p className="text-xl font-bold leading-tight">Room {room.roomNumber}</p>
-                                                            <div className="pt-4 border-t border-white/20">
-                                                                <p className="text-base font-semibold opacity-90 truncate">
+                                                            <p className="text-base sm:text-xl font-bold leading-tight">Room {room.roomNumber}</p>
+                                                            <div className="pt-2 sm:pt-4 border-t border-white/20">
+                                                                <p className="text-xs sm:text-base font-semibold opacity-90 truncate">
                                                                     {room.bookings?.[0]?.guestName || room.bookings?.[0]?.guest?.name || "No Guest"}
                                                                 </p>
                                                             </div>
@@ -799,6 +868,20 @@ export function RestaurantRoomSelector() {
                             <button onClick={() => handleContextAction("bill")} className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2">
                                 <HandCoins className="w-4 h-4" /> Generate Bill
                             </button>
+                            <button
+                                onClick={() => {
+                                    setShiftSource({
+                                        item: contextMenu.item,
+                                        type: contextMenu.item.isTable ? 'table' : 'room'
+                                    });
+                                    setDestHotelId(String(contextMenu.item.hotelId || currentHotelId || ""));
+                                    setShowShiftModal(true);
+                                    setContextMenu(null);
+                                }}
+                                className="w-full px-3 py-2 text-left text-sm text-[#3b82f6] hover:bg-blue-50 flex items-center gap-2"
+                            >
+                                <RefreshCw className="w-4 h-4" /> Shift KOT
+                            </button>
                         </>
                     ) : (
                         <>
@@ -831,6 +914,135 @@ export function RestaurantRoomSelector() {
                     </div>
                 </div>
             )}
+
+            {/* Added: Shift KOT Modal */}
+            {showShiftModal && shiftSource && (
+                <div className="fixed inset-0 z-[1000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+                        {/* Header */}
+                        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-blue-50 rounded-lg">
+                                    <RefreshCw className="w-5 h-5 text-blue-600" />
+                                </div>
+                                <h3 className="text-xl font-bold text-slate-900">Shift KOT</h3>
+                            </div>
+                            <button 
+                                onClick={() => setShowShiftModal(false)}
+                                className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                            >
+                                <X className="w-5 h-5 text-slate-400" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-6">
+                            {/* Source (read only) */}
+                            <div>
+                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">
+                                    From (Source)
+                                </label>
+                                <div className="px-4 py-3 bg-slate-100 rounded-xl border border-slate-200 text-slate-600 font-medium">
+                                    {shiftSource.type === 'room' 
+                                        ? `Room ${shiftSource.item.roomNumber}` 
+                                        : `Table ${shiftSource.item.roomNumber}`}
+                                </div>
+                            </div>
+
+                            {/* Destination Hotel */}
+                            <div>
+                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">
+                                    Destination Hotel
+                                </label>
+                                <select
+                                    value={destHotelId}
+                                    onChange={e => {
+                                        setDestHotelId(e.target.value);
+                                        setDestId('');
+                                    }}
+                                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+                                >
+                                    <option value="">Select Hotel</option>
+                                    {hotels.map(hotel => (
+                                        <option key={hotel.id} value={hotel.id}>
+                                            {hotel.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Destination Type Toggle */}
+                            <div>
+                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">
+                                    Transfer To
+                                </label>
+                                <div className="flex p-1 bg-slate-100 rounded-xl gap-1">
+                                    <button
+                                        onClick={() => { setDestType('room'); setDestId(''); }}
+                                        className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${destType === 'room' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        🛏 Room
+                                    </button>
+                                    <button
+                                        onClick={() => { setDestType('table'); setDestId(''); }}
+                                        className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${destType === 'table' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        🪑 Table
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Destination Room/Table Dropdown */}
+                            <div>
+                                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">
+                                    Select {destType === 'room' ? 'Room' : 'Table'}
+                                </label>
+                                <select
+                                    value={destId}
+                                    onChange={e => setDestId(e.target.value)}
+                                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+                                >
+                                    <option value="">-- Select {destType === 'room' ? 'Room' : 'Table'} --</option>
+                                    {destType === 'room' 
+                                        ? destRooms
+                                            .filter(r => r.id !== shiftSource.item.id) 
+                                            .map(room => (
+                                                <option key={room.id} value={room.id}>
+                                                    Room {room.roomNumber} {room.bookings?.[0]?.guest?.name ? ` — ${room.bookings[0].guest.name}` : ''}
+                                                </option>
+                                            ))
+                                        : destTables
+                                            .filter(t => t.name !== shiftSource.item.roomNumber || destHotelId !== shiftSource.item.hotelId)
+                                            .map(table => (
+                                                <option key={table.id} value={table.name}>
+                                                    Table {table.name}
+                                                </option>
+                                            ))
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="p-6 bg-slate-50 border-t border-slate-100 flex gap-3">
+                            <button
+                                onClick={() => setShowShiftModal(false)}
+                                className="flex-1 px-4 py-3 border border-slate-200 text-slate-600 font-bold rounded-xl hover:bg-white transition-all"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleShiftKOT}
+                                disabled={!destId || isShifting}
+                                className={`flex-1 px-4 py-3 rounded-xl font-bold text-white transition-all flex items-center justify-center gap-2 ${!destId || isShifting ? 'bg-slate-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/20'}`}
+                            >
+                                {isShifting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                                {isShifting ? 'Shifting...' : 'Transfer KOT'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </AppLayout>
+
     );
 }

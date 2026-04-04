@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "hotels4u-pms",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "com.hotels4u.pms",
   "build": {
     "frontendDist": "../dist",
@@ -38,7 +38,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ2N0ZBNEVGRTY5MDU2RDEKUldUUlZwRG03NlIvMW16aU5ia1JLR3VEbHFrRHczY1FSUHNUQTBHOXB5QUdGTHJwWlIwTUdpNGsK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQyQUVFREExODkyMkIzRDkKUldUWnN5S0pvZTJ1UW5MbEVTTGVsVW5yc2RYL1FtL0FueDJzaU96enorVUxYZ0M2RVhybjFQUEkK",
       "endpoints": [
         "https://api.budgetdomains.in/updates/latest.json"
       ]

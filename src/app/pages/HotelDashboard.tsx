@@ -156,12 +156,12 @@ function RoomDetailPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
       style={{ background: "rgba(0,0,0,0.5)" }}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[420px] max-h-[90vh] overflow-y-auto rounded-2xl"
+        className="w-full max-w-[420px] max-h-[95vh] sm:max-h-[90vh] overflow-y-auto rounded-xl sm:rounded-2xl"
         style={{ background: T.card, borderLeft: `1px solid ${T.border}` }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -556,11 +556,11 @@ function CheckOutModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
       style={{ background: "rgba(0,0,0,0.6)" }}
     >
       <div
-        className="w-full max-w-lg rounded-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[95vh] overflow-y-auto rounded-xl sm:rounded-2xl"
         style={{ background: T.card }}
       >
         {/* Header */}
@@ -1150,11 +1150,11 @@ export function HotelDashboard() {
       >
         {/* Hotel Header row */}
         <div
-          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 p-5 sm:p-7 rounded-sm shadow-sm border"
+          className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-6 p-4 sm:p-7 rounded-sm shadow-sm border"
           style={{ background: "#1F2937", border: "1px solid #E5E1DA" }}
         >
           {/* Hotel Logo in Dashboard Header */}
-          <div className="hidden sm:flex w-16 h-16 items-center justify-center flex-shrink-0 bg-white rounded-xl border border-white/10 p-2 shadow-lg">
+          <div className="hidden md:flex w-16 h-16 items-center justify-center flex-shrink-0 bg-white rounded-xl border border-white/10 p-2 shadow-lg">
             <img
               src={resolveLogoUrl(hotelData?.logoUrl)}
               alt="Logo"
@@ -1162,12 +1162,12 @@ export function HotelDashboard() {
               onError={handleLogoImageError}
             />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 w-full md:w-auto">
             <h2
+              className="text-xl sm:text-2xl"
               style={{
                 fontFamily: "Times New Roman, serif",
                 color: T.gold,
-                fontSize: "1.5rem",
                 marginBottom: "4px",
                 fontWeight: "bold"
               }}
@@ -1175,12 +1175,12 @@ export function HotelDashboard() {
               {hotelName || resolveBrandName(hotelData)}
             </h2>
             {locationText && (
-              <p className="text-sm" style={{ color: "#D1D5DB", fontFamily: "Calibri, sans-serif", fontWeight: "bold" }}>
+              <p className="text-xs sm:text-sm" style={{ color: "#D1D5DB", fontFamily: "Calibri, sans-serif", fontWeight: "bold" }}>
                 {locationText}
               </p>
             )}
             {hotelGst && (
-              <p className="text-sm mt-0.5" style={{ color: "#D1D5DB", fontFamily: "Calibri, sans-serif", fontWeight: "bold" }}>
+              <p className="text-[10px] sm:text-sm mt-0.5" style={{ color: "#D1D5DB", fontFamily: "Calibri, sans-serif", fontWeight: "bold" }}>
                 GST: {hotelGst}
               </p>
             )}
@@ -1200,15 +1200,15 @@ export function HotelDashboard() {
                 ))}
               </div>
               <span
-                className="text-[10px] sm:text-xs"
+                className="text-[9px] sm:text-xs"
                 style={{ color: "#D1D5DB" }}
               >
                 Check-in: {hotelCheckIn || "N/A"} · Check-out: {hotelCheckOut || "N/A"}
               </span>
             </div>
           </div>
-          <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-4 sm:gap-1.5 pt-4 sm:pt-0 border-t sm:border-0 border-white/10">
-            <div className="flex flex-col items-start sm:items-end">
+          <div className="flex flex-row md:flex-col items-center md:items-end justify-between w-full md:w-auto gap-4 md:gap-1.5 pt-3 md:pt-0 border-t md:border-0 border-white/10">
+            <div className="flex flex-col items-start md:items-end">
               <div
                 className="text-[10px] sm:text-xs"
                 style={{ color: "#D1D5DB" }}
@@ -1216,7 +1216,7 @@ export function HotelDashboard() {
                 Occupancy
               </div>
               <div
-                className="text-2xl sm:text-3xl font-bold"
+                className="text-xl sm:text-3xl font-bold"
                 style={{ color: T.gold, fontFamily: "Times New Roman, serif" }}
               >
                 {occupancyPct}%
@@ -1444,7 +1444,7 @@ export function HotelDashboard() {
                         {floorRooms.length} rooms
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3">
                       {floorRooms
                         .sort((a, b) =>
                           a.roomNumber.localeCompare(b.roomNumber),

@@ -449,13 +449,17 @@ export function HotelSidebar({ collapsed, onToggle }: SidebarProps) {
           style={{ 
             color: "var(--accent-color, #C6A75E)",
             WebkitAppRegion: "no-drag",
+            background: "rgba(255,255,255,0.05)"
           } as any}
         >
-          {collapsed ? (
-            <ChevronRight className="w-5 h-5" />
-          ) : (
-            <ChevronLeft className="w-5 h-5" />
-          )}
+          <X className="w-5 h-5 md:hidden text-white" />
+          <div className="hidden md:block">
+            {collapsed ? (
+              <ChevronRight className="w-5 h-5" />
+            ) : (
+              <ChevronLeft className="w-5 h-5" />
+            )}
+          </div>
         </button>
       </div>
 
