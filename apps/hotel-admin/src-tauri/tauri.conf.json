@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Hotels4U Admin",
+  "version": "1.0.0",
+  "identifier": "com.hotels4u.admin",
+  "build": {
+    "frontendDist": "../../../dist/admin",
+    "devUrl": "http://localhost:3002",
+    "beforeDevCommand": "npm run dev:admin --prefix ../../../",
+    "beforeBuildCommand": "npm run build:admin --prefix ../../../"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Hotel Admin Panel",
+        "width": 1600,
+        "height": 1000,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' https://api.budgetdomains.in https://api.budgetdomains.in/api/v1 ipc: http://ipc.localhost https://accounts.google.com https://oauth2.googleapis.com https://*.googleapis.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; frame-src https://accounts.google.com;",
+      "dangerousDisableAssetCspModification": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQyQUVFREExODkyMkIzRDkKUldUWnN5S0pvZTJ1UW5MbEVTTGVsVW5yc2RYL1FtL0FueDJzaU96enorVUxYZ0M2RVhybjFQUEkK",
+      "endpoints": [
+        "https://api.budgetdomains.in/updates/latest.json"
+      ]
+    }
+  }
+}

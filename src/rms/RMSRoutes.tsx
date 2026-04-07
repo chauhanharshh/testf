@@ -8,6 +8,7 @@ import { StewardManagement } from "../shared/pages/StewardManagement";
 import { ServiceChargeReport } from "../shared/pages/ServiceChargeReport";
 import RestaurantDayClosing from "../shared/pages/RestaurantDayClosing";
 import { RestaurantGstReport } from "../shared/pages/gst/RestaurantGstReport";
+import { LicenseActivation } from "../shared/pages/LicenseActivation";
 import { lazy, Suspense } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 
@@ -20,6 +21,7 @@ const RoomKOTWall = lazy(() => import("../shared/pages/RoomKOTWall"));
 const RestaurantRoomSelector = lazy(() => import("../shared/pages/RestaurantRoomSelector").then(m => ({ default: m.RestaurantRoomSelector })));
 const RestaurantTableManagement = lazy(() => import("../shared/pages/RestaurantTableManagement").then(m => ({ default: m.default })));
 const RestaurantSalesReport = lazy(() => import("../shared/pages/RestaurantSalesReport"));
+const RestaurantMiscCharges = lazy(() => import("../shared/pages/RestaurantMiscCharges"));
 
 const withSuspense = (Component: any) => (props: any) => (
   <Suspense fallback={<div className="flex items-center justify-center p-8"><div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div></div>}>
@@ -36,6 +38,7 @@ const SuspendedRoomKOTWall = withSuspense(RoomKOTWall);
 const SuspendedRestaurantRoomSelector = withSuspense(RestaurantRoomSelector);
 const SuspendedRestaurantTableManagement = withSuspense(RestaurantTableManagement);
 const SuspendedRestaurantSalesReport = withSuspense(RestaurantSalesReport);
+const SuspendedRestaurantMiscCharges = withSuspense(RestaurantMiscCharges);
 
 const routes = [
   { path: "/", Component: LoginPage },
@@ -58,10 +61,12 @@ const routes = [
   { path: "/hotel/restaurant/tables", Component: SuspendedRestaurantTableManagement },
   { path: "/hotel/restaurant/day-closing", Component: RestaurantDayClosing },
   { path: "/hotel/restaurant/sales-report", Component: SuspendedRestaurantSalesReport },
+  { path: "/hotel/restaurant/misc-charges", Component: SuspendedRestaurantMiscCharges },
   
   { path: "/hotel/gst/restaurant", Component: RestaurantGstReport },
   { path: "/hotel/settings", Component: Settings },
   { path: "/hotel/dashboard", element: <Navigate to="/hotel/restaurant/rooms" replace /> },
+  { path: "/activate-license", Component: LicenseActivation },
 ];
 
 const isDesktopRuntime = typeof window !== "undefined" && isTauri();

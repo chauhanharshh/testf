@@ -40,7 +40,7 @@ export default function RestaurantInvoices() {
 
     // 2. State Declarations that depend on Context
     const [selectedHotelFilter, setSelectedHotelFilter] = useState(
-      user?.role === "restaurant_staff" ? user?.hotelId || "" : "all"
+        user?.role === "restaurant_staff" ? user?.hotelId || "" : "all"
     );
 
     // 3. Other State
@@ -49,7 +49,11 @@ export default function RestaurantInvoices() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
-    const [dateFilter, setDateFilter] = useState(format(new Date(), "yyyy-MM-dd"));
+    const [startDate, setStartDate] = useState(() => {
+        const d = new Date('2024-04-01'); // Fixed: Default to start of FY to capture old imported records
+        return d.toISOString().split('T')[0];
+    });
+    const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
     const [showPayModal, setShowPayModal] = useState<any>(null);
     const [showPayAllModal, setShowPayAllModal] = useState(false);
     const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -57,6 +61,7 @@ export default function RestaurantInvoices() {
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [isPaying, setIsPaying] = useState(false);
     const [isPrinting, setIsPrinting] = useState(false);
+    const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
     const invoicesPath = user?.role === "admin" ? "/admin/restaurant/invoices" : "/hotel/restaurant/invoices";
     const GOLD = "var(--accent-color, #C6A75E)";
@@ -66,7 +71,6 @@ export default function RestaurantInvoices() {
     const fetchInvoices = useCallback(async () => {
         try {
             setLoading(true);
-            // Fix 2.6: useCallback ensures user/selectedHotelFilter are fresh on every call
             const adminId = user?.hotel?.adminId || (user as any)?.adminId;
             const params: any = {};
             if (adminId) params.adminId = adminId;
@@ -75,9 +79,8 @@ export default function RestaurantInvoices() {
                 params.hotelId = selectedHotelFilter;
             }
 
-            if (dateFilter) {
-                params.date = dateFilter;
-            }
+            if (startDate) params.startDate = startDate;
+            if (endDate) params.endDate = endDate;
 
             // Parallel fetch for invoices and stats
             const [invoicesRes, statsRes] = await Promise.all([
@@ -93,11 +96,11 @@ export default function RestaurantInvoices() {
         } finally {
             setLoading(false);
         }
-    }, [user, selectedHotelFilter, dateFilter]);
+    }, [user, selectedHotelFilter, startDate, endDate]);
 
     useEffect(() => {
         fetchInvoices();
-    }, [fetchInvoices, statusFilter, dateFilter]);
+    }, [fetchInvoices, statusFilter]);
 
     useEffect(() => {
         const handleInvoiceGenerated = () => {
@@ -108,7 +111,6 @@ export default function RestaurantInvoices() {
         return () => {
             window.removeEventListener("restaurant:invoice-generated", handleInvoiceGenerated as EventListener);
         };
-        // Fix 2.6: depend on fetchInvoices so event handler always has fresh closure
     }, [fetchInvoices]);
 
     useEffect(() => {
@@ -135,13 +137,13 @@ export default function RestaurantInvoices() {
             String(inv?.companyName || inv?.restaurantOrder?.companyName || "").toLowerCase().includes(query) ||
             String(inv?.invoiceNumber || "").toLowerCase().includes(query) ||
             String(inv?.billNo || "").toLowerCase().includes(query) ||
-            safeDateSearchText(inv?.date).includes(query) ||
-            safeDateSearchText(inv?.invoiceDate).includes(query) ||
+            String(inv?.restaurantOrder?.room?.roomNumber || "").toLowerCase().includes(query) ||
+            String(inv?.restaurantOrder?.tableNumber || "").toLowerCase().includes(query) ||
+            safeDateSearchText(inv?.billDate).includes(query) ||
             safeDateSearchText(inv?.createdAt).includes(query);
         const matchesStatus = statusFilter === "all" || inv.status === statusFilter;
-        const matchesDate = !dateFilter || ((inv.billDate || inv.invoiceDate || inv.createdAt)?.startsWith(dateFilter));
         const matchesHotel = selectedHotelFilter === "all" || String(inv.hotelId) === String(selectedHotelFilter);
-        return matchesSearch && matchesStatus && matchesDate && matchesHotel;
+        return matchesSearch && matchesStatus && matchesHotel;
     });
 
     const derivedStats = {
@@ -200,6 +202,21 @@ export default function RestaurantInvoices() {
         setShowPreviewModal(true);
     };
 
+    const handleDeleteInvoice = async (invoiceId: string, hotelId: string) => {
+        if (!window.confirm("Are you sure you want to permanently delete this invoice and its associated order? This action cannot be undone.")) return;
+        
+        setIsDeleting(invoiceId);
+        try {
+            await api.delete(`/restaurant/invoices/${invoiceId}`, { params: { hotelId } });
+            fetchInvoices();
+        } catch (err) {
+            console.error("Failed to delete invoice:", err);
+            alert("Failed to delete invoice. Please try again.");
+        } finally {
+            setIsDeleting(null);
+        }
+    };
+
     const handlePreviewPrint = () => {
         setIsPrinting(true);
         window.print();
@@ -228,7 +245,8 @@ export default function RestaurantInvoices() {
     };
 
     const formatReceiptDateTime = (value?: string) => {
-        const dt = value ? new Date(value) : new Date();
+        const timestamp = value || new Date().toISOString();
+        const dt = new Date(timestamp);
         if (Number.isNaN(dt.getTime())) return "-";
         const dd = String(dt.getDate()).padStart(2, "0");
         const mm = String(dt.getMonth() + 1).padStart(2, "0");
@@ -276,7 +294,8 @@ export default function RestaurantInvoices() {
         const subtotal = Number(inv.subtotal || 0);
         const gst = selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
         const serviceCharge = (selectedHotel?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0;
-        const netPayable = subtotal + gst + serviceCharge;
+        const miscCharge = Number(inv.miscCharge || 0);
+        const netPayable = subtotal + gst + serviceCharge + miscCharge;
         const tableNo = getNonEmptyValue(
             inv.restaurantOrder?.tableNumber,
             inv.tableNumber,
@@ -346,9 +365,10 @@ export default function RestaurantInvoices() {
                     {"\n"}{formatReceiptTotalLine("Gross Amount", subtotal)}
                     {gst > 0 ? `\n${formatReceiptTotalLine("GST (5%)", gst)}` : ""}
                     {serviceCharge > 0 ? `\n${formatReceiptTotalLine("S.C.(10%)", serviceCharge)}` : ""}
+                    {Number(inv.miscCharge || 0) > 0 ? `\n${formatReceiptTotalLine("Misc. Charge", Number(inv.miscCharge))}` : ""}
                 </pre>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
-                <div className="text-center font-bold text-[14px] leading-tight">NET AMOUNT : {netPayable.toFixed(2)}</div>
+                <div className="text-center font-bold text-[14px] leading-tight">NET PAYABLE : {netPayable.toFixed(2)}</div>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
                 <div className="leading-tight">Cashier : {steward}</div>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
@@ -364,7 +384,8 @@ export default function RestaurantInvoices() {
         const subtotal = Number(inv.subtotal || 0);
         const gst = selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0;
         const serviceCharge = (selectedHotel?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0;
-        const netPayable = subtotal + gst + serviceCharge;
+        const miscCharge = Number(inv.miscCharge || 0);
+        const netPayable = subtotal + gst + serviceCharge + miscCharge;
         const tableNo = getNonEmptyValue(
             inv.restaurantOrder?.tableNumber,
             inv.tableNumber,
@@ -431,7 +452,8 @@ ${formatReceiptMetaLine("Steward", steward)}</pre>
                         <pre style="line-height:1.2;">${formatReceiptTotalLine("Total Amount", subtotal)}
 ${formatReceiptTotalLine("Gross Amount", subtotal)}
 ${gst > 0 ? formatReceiptTotalLine("GST (5%)", gst) : ""}
-${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</pre>
+${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}
+${miscCharge > 0 ? formatReceiptTotalLine("Misc. Charge", miscCharge) : ""}</pre>
                         <div class="center" style="line-height:1.2;">${RECEIPT_DASH}</div>
                         <div class="center bold big" style="line-height:1.2;">NET AMOUNT : ${netPayable.toFixed(2)}</div>
                         <div class="center" style="line-height:1.2;">${RECEIPT_DASH}</div>
@@ -524,13 +546,22 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                     ))}
                                 </select>
                             </div>
-                            <div className="relative flex-1 sm:w-44">
+                            <div className="relative flex-1 sm:w-40">
                                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
                                 <input
                                     type="date"
                                     className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none text-sm cursor-pointer"
-                                    value={dateFilter}
-                                    onChange={(e) => setDateFilter(e.target.value)}
+                                    value={startDate}
+                                    onChange={(e) => setStartDate(e.target.value)}
+                                />
+                            </div>
+                            <div className="relative flex-1 sm:w-40">
+                                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+                                <input
+                                    type="date"
+                                    className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none text-sm cursor-pointer"
+                                    value={endDate}
+                                    onChange={(e) => setEndDate(e.target.value)}
                                 />
                             </div>
                             {!isMobile && (
@@ -664,9 +695,9 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
 
                                                 <div className="grid grid-cols-2 gap-4 mb-4">
                                                     <div className="bg-gray-50 p-2 rounded-lg">
-                                                        <div className="text-[10px] text-gray-400 font-medium uppercase mb-1">Bill Date</div>
+                                                        <div className="text-[10px] text-gray-400 font-medium uppercase mb-1">Bill Date & Time</div>
                                                         <div className="text-[11px] text-gray-700 font-bold">
-                                                            {format(new Date(inv.billDate || inv.invoiceDate || inv.createdAt), 'dd MMM yyyy')}
+                                                            {format(new Date(inv.billDate || inv.invoiceDate || inv.createdAt), 'dd MMM yyyy, hh:mm a')}
                                                         </div>
                                                     </div>
                                                     <div className="bg-amber-50/50 p-2 rounded-lg text-right">
@@ -684,7 +715,7 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                                     >
                                                         <Printer className="w-5 h-5" />
                                                     </button>
-                                                    {inv.status === 'issued' && (
+                                                    {inv.status !== 'paid' && inv.status !== 'cancelled' && (
                                                         <button
                                                             onClick={() => setShowPayModal(inv)}
                                                             className="px-5 py-3 text-white rounded-xl text-sm font-bold transition-all shadow-md flex items-center gap-2" // Removed: active scale animation for instant click response
@@ -701,10 +732,39 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                                             <Edit className="w-5 h-5" />
                                                         </button>
                                                     )}
+                                                    {user?.role === 'admin' && (
+                                                        <>
+                                                            {(inv.status === 'paid' || inv.status === 'cancelled') && (
+                                                                <button
+                                                                    onClick={() => navigate(`${invoicesPath}/${inv.id}/edit`)}
+                                                                    className="p-3 text-amber-600 hover:bg-amber-50 rounded-xl border border-amber-100 shadow-sm transition-all"
+                                                                    title="Admin Edit"
+                                                                >
+                                                                    <Edit className="w-5 h-5" />
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                onClick={() => handleDeleteInvoice(inv.id, inv.hotelId)}
+                                                                disabled={isDeleting === inv.id}
+                                                                className="p-3 text-red-600 hover:bg-red-50 rounded-xl border border-red-100 shadow-sm transition-all disabled:opacity-50"
+                                                                title="Delete Invoice"
+                                                            >
+                                                                <XCircle className="w-5 h-5" />
+                                                            </button>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </div>
                                         );
                                     })
+                                )}
+                                {filteredInvoices.length > 0 && !loading && (
+                                    <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+                                        <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Total Amount</span>
+                                        <span className="text-sm font-black text-gray-900">
+                                            ₹{(derivedStats.collected + derivedStats.pending).toLocaleString('en-IN')}
+                                        </span>
+                                    </div>
                                 )}
                             </div>
                         ) : (
@@ -766,8 +826,8 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                                     </td>
                                                     <td className="px-6 py-4">
                                                         <div className="flex flex-col">
-                                                            <span className="text-sm text-gray-900">{format(new Date(inv.billDate || inv.invoiceDate || inv.createdAt), 'dd MMM yyyy')}</span>
-                                                            <span className="text-xs text-gray-400 italic">Created: {format(new Date(inv.createdAt), 'hh:mm a')}</span>
+                                                            <span className="text-sm font-bold text-gray-900">{format(new Date(inv.billDate || inv.invoiceDate || inv.createdAt), 'dd MMM yyyy, hh:mm a')}</span>
+                                                            <span className="text-[10px] text-gray-400 italic">ID: {inv.id.slice(0, 8)}</span>
                                                         </div>
                                                     </td>
                                                     {/* Added: Hotel column and hotel filter for Restaurant Invoices */}
@@ -786,7 +846,11 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                                             </div>
                                                             <span className="text-xs text-gray-500">
                                                                 Table: {inv.restaurantOrder?.tableNumber || "N/A"}
-                                                                {inv.restaurantOrder?.room?.roomNumber && ` • Room: ${inv.restaurantOrder.room.roomNumber}`}
+                                                                {/* Prioritize mapped roomNumber for R-ORD records (imported as text) */}
+                                                                {inv.invoiceNumber?.includes('R-ORD') 
+                                                                    ? (inv.roomNumber && ` • Room: ${inv.roomNumber}`) 
+                                                                    : (inv.restaurantOrder?.room?.roomNumber && ` • Room: ${inv.restaurantOrder.room.roomNumber}`)
+                                                                }
                                                             </span>
                                                         </div>
                                                     </td>
@@ -811,7 +875,7 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                                             >
                                                                 <Printer className="w-4 h-4" />
                                                             </button>
-                                                            {inv.status === 'issued' && (
+                                                            {inv.status !== 'paid' && inv.status !== 'cancelled' && (
                                                                 <button
                                                                     onClick={() => setShowPayModal(inv)}
                                                                     className="px-3 py-1.5 text-white rounded text-xs font-bold transition-all shadow-sm"
@@ -829,6 +893,27 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                                                     <Edit className="w-4 h-4" />
                                                                 </button>
                                                             )}
+                                                            {user?.role === 'admin' && (
+                                                                <>
+                                                                    {(inv.status === 'paid' || inv.status === 'cancelled') && (
+                                                                        <button
+                                                                            onClick={() => navigate(`${invoicesPath}/${inv.id}/edit`)}
+                                                                            className="p-2 text-gray-400 hover:text-amber-600 transition-colors hover:bg-white rounded-lg border border-transparent hover:border-gray-100"
+                                                                            title="Admin Edit"
+                                                                        >
+                                                                            <Edit className="w-4 h-4" />
+                                                                        </button>
+                                                                    )}
+                                                                    <button
+                                                                        onClick={() => handleDeleteInvoice(inv.id, inv.hotelId)}
+                                                                        disabled={isDeleting === inv.id}
+                                                                        className="p-2 text-gray-400 hover:text-red-600 transition-colors hover:bg-white rounded-lg border border-transparent hover:border-gray-100 disabled:opacity-50"
+                                                                        title="Delete Invoice"
+                                                                    >
+                                                                        <XCircle className="w-4 h-4" />
+                                                                    </button>
+                                                                </>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -836,6 +921,17 @@ ${serviceCharge > 0 ? formatReceiptTotalLine("S.C.(10%)", serviceCharge) : ""}</
                                         })
                                     )}
                                 </tbody>
+                                {filteredInvoices.length > 0 && !loading && (
+                                    <tfoot className="bg-gray-50 font-bold border-t-2 border-gray-100">
+                                        <tr>
+                                            <td colSpan={5} className="px-6 py-4 text-right text-xs uppercase tracking-wider text-gray-500">Totals</td>
+                                            <td className="px-6 py-4 text-sm font-black text-gray-900">
+                                                ₹{(derivedStats.collected + derivedStats.pending).toLocaleString('en-IN')}
+                                            </td>
+                                            <td colSpan={2} className="px-6 py-4"></td>
+                                        </tr>
+                                    </tfoot>
+                                )}
                             </table>
                         )}
                     </div>
