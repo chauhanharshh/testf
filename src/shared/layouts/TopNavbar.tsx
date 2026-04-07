@@ -54,7 +54,7 @@ export function TopNavbar({ title, onMenuClick }: TopNavbarProps) {
             <Menu className="w-5 h-5" />
           </button>
         )}
-        
+
         {/* Logo in Header */}
         {currentHotel && (
           <div className="hidden md:flex w-10 h-10 items-center justify-center flex-shrink-0 bg-white rounded-lg border border-[#E5E1DA] p-1 shadow-sm">
@@ -128,9 +128,8 @@ export function TopNavbar({ title, onMenuClick }: TopNavbarProps) {
               refreshAll(true);
               setTimeout(() => setIsRefreshing(false), 1000);
             }}
-            className={`p-1 rounded-md transition-colors ${
-              isRefreshing ? "bg-black/5" : "hover:bg-black/5"
-            }`}
+            className={`p-1 rounded-md transition-colors ${isRefreshing ? "bg-black/5" : "hover:bg-black/5"
+              }`}
             title="Refresh Data"
             disabled={isRefreshing}
           >

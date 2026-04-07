@@ -19,7 +19,9 @@ import {
   Building,
   Truck,
   IndianRupee,
+  Printer,
 } from "lucide-react";
+import { printLiabilityVoucher } from "../utils/generateVoucher";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -73,7 +75,18 @@ export function LiabilitiesPage() {
   const saveLiability = async () => {
     if (!form.vendorName || !form.amount) return;
     try {
-      await addLiability(form);
+      const newLib = await addLiability(form);
+      if (newLib) {
+        const hotel = hotels.find(h => h.id === newLib.hotelId);
+        if (hotel) {
+          printLiabilityVoucher({
+            hotel,
+            allLiabilities: liabilities,
+            liability: newLib,
+            authorizedBy: user?.fullName || user?.username
+          });
+        }
+      }
       setShowForm(false);
       setForm({
         hotelId: form.hotelId,
@@ -508,18 +521,37 @@ export function LiabilitiesPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          {l.status !== "paid" && (
+                          <div className="flex items-center gap-2">
+                            {l.status !== "paid" && (
+                              <button
+                                onClick={() => {
+                                  setShowPayment(l.id);
+                                  setPayAmt(l.amount - l.paidAmount);
+                                }}
+                                className="px-3 py-1 rounded-lg text-xs font-medium text-white"
+                                style={{ background: "#16a34a" }}
+                              >
+                                Pay
+                              </button>
+                            )}
                             <button
                               onClick={() => {
-                                setShowPayment(l.id);
-                                setPayAmt(l.amount - l.paidAmount);
+                                const hotel = hotels.find(h => h.id === l.hotelId);
+                                if (hotel) {
+                                  printLiabilityVoucher({
+                                    hotel,
+                                    allLiabilities: liabilities,
+                                    liability: l,
+                                    authorizedBy: user?.fullName || user?.username
+                                  });
+                                }
                               }}
-                              className="px-3 py-1 rounded-lg text-xs font-medium text-white"
-                              style={{ background: "#16a34a" }}
+                              className="p-1 px-2 rounded-lg text-gray-500 hover:text-blue-600 transition-colors border border-transparent hover:border-gray-200"
+                              title="Print Voucher"
                             >
-                              Pay
+                              <Printer className="w-4 h-4" />
                             </button>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     );

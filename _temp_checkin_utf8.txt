@@ -1,0 +1,600 @@
+﻿                onClick={() => {
+                  setMode("list");
+                  setStep("type");
+                }}
+                className="flex items-center gap-1.5 text-sm"
+                style={{ color: DARKGOLD }}
+              >
+                <X className="w-4 h-4" /> Cancel
+              </button>
+              <div className="flex-1 flex gap-2">
+                {steps.slice(1).map((s, i) => (
+                  <div
+                    key={s}
+                    className="flex-1 h-1.5 rounded-full transition-all"
+                    style={{
+                      background: steps.indexOf(step) > i ? GOLD : "#E5E1DA",
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl overflow-hidden"
+              style={{ background: "white", border: `1px solid ${BORDER}` }}
+            >
+              <div
+                className="px-6 py-4 relative"
+                style={{
+                  background: "#FFFFFF",
+                  borderBottom: `2px solid ${BORDER}`,
+                }}
+              >
+                <h2
+                  style={{
+                    fontFamily: "Times New Roman, serif",
+                    color: DARKGOLD,
+                    fontSize: "1.1rem",
+                  }}
+                >
+                  {stepTitles[step]}
+                </h2>
+                <p className="text-xs mt-0.5" style={{ color: "#9CA3AF" }}>
+                  Step {currentIdx + 1} of {steps.length}
+                </p>
+                {step === "guest" && (
+                  <div className="absolute top-1/2 -translate-y-1/2 right-6 w-48">
+                    <label className="block text-[10px] font-bold mb-0.5 uppercase tracking-wide" style={{ color: DARKGOLD }}>
+                      Registration No.
+                    </label>
+                    <input
+                      className="w-full px-2 py-1 rounded-md outline-none text-xs"
+                      style={{ border: `1px solid ${GOLD}`, background: "rgba(184,134,11,0.03)" }}
+                      value={form.registrationNumber}
+                      onChange={(e) => f("registrationNumber", e.target.value)}
+                      placeholder="REG-0000"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="p-6">
+                {/* Step 1: Type */}
+                {step === "type" && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      {[
+                        {
+                          type: "walkin",
+                          icon: <LogIn className="w-6 h-6" />,
+                          label: "Walk-in Guest",
+                          desc: "New guest arriving directly",
+                        },
+                        {
+                          type: "reservation",
+                          icon: <BookOpen className="w-6 h-6" />,
+                          label: "From Reservation",
+                          desc: "Guest with prior booking",
+                        },
+                      ].map((opt) => (
+                        <button
+                          key={opt.type}
+                          onClick={() => setCheckInType(opt.type as any)}
+                          className="p-5 rounded-xl text-left transition-all"
+                          style={{
+                            border: `2px solid ${checkInType === opt.type ? GOLD : BORDER}`,
+                            background:
+                              checkInType === opt.type
+                                ? "rgba(184,134,11,0.06)"
+                                : "white",
+                          }}
+                        >
+                          <div
+                            className="mb-2"
+                            style={{
+                              color: checkInType === opt.type ? GOLD : "#9CA3AF",
+                            }}
+                          >
+                            {opt.icon}
+                          </div>
+                          <div
+                            className="font-bold text-sm"
+                            style={{
+                              fontFamily: "Times New Roman, serif",
+                              color:
+                                checkInType === opt.type ? DARKGOLD : "#1F2937",
+                            }}
+                          >
+                            {opt.label}
+                          </div>
+                          <div
+                            className="text-xs mt-0.5"
+                            style={{ color: "#9CA3AF" }}
+                          >
+                            {opt.desc}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {checkInType === "reservation" && (
+                      <div className="space-y-2 mt-4">
+                        <p
+                          className="text-sm font-semibold"
+                          style={{ color: DARKGOLD }}
+                        >
+                          Pending Reservations
+                        </p>
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                          {confirmedBookings.map((b) => (
+                            <div
+                              key={b.id}
+                              className="flex items-center gap-3 p-3 rounded-xl"
+                              style={{
+                                border: `1px solid ${BORDER}`,
+                                background: "#FFFFFF",
+                              }}
+                            >
+                              <div
+                                className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold flex-shrink-0"
+                                style={{
+                                  background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})`,
+                                }}
+                              >
+                                {b.guestName.charAt(0)}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div
+                                  className="font-semibold text-sm"
+                                  style={{ color: "#1F2937" }}
+                                >
+                                  {b.guestName}
+                                </div>
+                                <div
+                                  className="text-xs"
+                                  style={{ color: "#6B7280", fontFamily: "Segoe UI, Tahoma, sans-serif" }}
+                                >
+                                  {b.room?.roomNumber ? `Room ${b.room.roomNumber}` : (b.roomNumber || "No Room Assigned")} Â· {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} â†’ {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({daysBetween(b.checkInDate, b.checkOutDate)}N)
+                                </div>
+                              </div>
+                              <div className="text-right mr-2">
+                                <div
+                                  className="text-sm font-bold"
+                                  style={{ color: GOLD }}
+                                >
+                                  {formatCurrency(b.totalAmount)}
+                                </div>
+                                <div
+                                  className="text-xs"
+                                  style={{ color: "#16a34a" }}
+                                >
+                                  Adv: {formatCurrency(b.advanceAmount)}
+                                </div>
+                              </div>
+                              <div className="flex flex-col gap-2 flex-shrink-0">
+                                <button
+                                  onClick={() => {
+                                    handleCheckInReservation(b.id);
+                                    setMode("list");
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-white shadow-sm flex items-center justify-center"
+                                  style={{ background: "#16a34a" }}
+                                >
+                                  Check In
+                                </button>
+                                <button
+                                  onClick={() => setPreviewBooking(b)}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 hover:bg-gray-200 border text-gray-700 flex flex-center shadow-sm flex items-center justify-center gap-1"
+                                  title="View Details"
+                                >
+                                  <Eye className="w-3.5 h-3.5" /> View
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {confirmedBookings.length === 0 && (
+                            <div
+                              className="text-center py-6 text-sm"
+                              style={{ color: "#9CA3AF" }}
+                            >
+                              No pending reservations
+                            </div>
+                                     {step === "guest" && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    
+                    {/* Section 1: Reservation Period */}
+                    <div className="border border-[#E5E1DA] rounded-sm overflow-hidden bg-white shadow-sm">
+                      <div className="bg-gray-50/80 px-4 py-2 border-b border-[#E5E1DA] flex justify-between items-center">
+                        <h3 className="text-[11px] font-black text-gray-500 uppercase tracking-widest">01. Reservation Period</h3>
+                        <span className="text-[10px] font-bold text-gray-400">Booking Reference</span>
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Registration No</label>
+                            <input 
+                              className="w-full bg-transparent text-sm font-bold text-gray-700 outline-none placeholder:text-gray-300"
+                              value={form.registrationNumber}
+                              onChange={(e) => f("registrationNumber", e.target.value)}
+                              placeholder="REG-0000"
+                            />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Stay Duration</label>
+                            <div className="text-sm font-black text-[#A8832D]">{calculateRoomDays(form.checkInDate, form.checkOutDate)} Nights</div>
+                          </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Check-In</label>
+                            <div className="flex gap-2">
+                              <input 
+                                type="date" 
+                                className="bg-transparent text-sm font-bold text-gray-700 outline-none w-full"
+                                value={form.checkInDate}
+                                onChange={(e) => f("checkInDate", e.target.value)}
+                              />
+                              <input 
+                                type="time" 
+                                className="bg-transparent text-sm font-bold text-gray-700 outline-none w-24"
+                                value={form.checkInTime}
+                                onChange={(e) => f("checkInTime", e.target.value)}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Check-Out</label>
+                            <div className="flex gap-2">
+                              <input 
+                                type="date" 
+                                className="bg-transparent text-sm font-bold text-gray-700 outline-none w-full"
+                                value={form.checkOutDate}
+                                onChange={(e) => f("checkOutDate", e.target.value)}
+                              />
+                              <input 
+                                type="time" 
+                                className="bg-transparent text-sm font-bold text-gray-700 outline-none w-24"
+                                value={form.checkOutTime}
+                                onChange={(e) => f("checkOutTime", e.target.value)}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Section 2: Guest Details */}
+                    <div className="border border-[#E5E1DA] rounded-sm overflow-hidden bg-white shadow-sm">
+                      <div className="bg-gray-50/80 px-4 py-2 border-b border-[#E5E1DA]">
+                        <h3 className="text-[11px] font-black text-gray-500 uppercase tracking-widest">02. Guest Information</h3>
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Guest Full Name <span className="text-red-400">*</span></label>
+                          <input 
+                            className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none placeholder:text-gray-300"
+                            value={form.guestName}
+                            onChange={(e) => f("guestName", e.target.value)}
+                            placeholder="Primary guest name"
+                          />
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Phone Number <span className="text-red-400">*</span></label>
+                            <input 
+                              className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none placeholder:text-gray-300"
+                              value={form.guestPhone}
+                              onChange={(e) => f("guestPhone", e.target.value)}
+                              placeholder="+91 00000 00000"
+                            />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Email Address</label>
+                            <input 
+                              className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none placeholder:text-gray-300"
+                              value={form.guestEmail}
+                              onChange={(e) => f("guestEmail", e.target.value)}
+                              placeholder="example@gmail.com"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-[140px_1fr] items-start py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight mt-1">Permanent Address</label>
+                          <textarea 
+                            rows={2}
+                            className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none resize-none placeholder:text-gray-300"
+                            value={form.addressLine}
+                            onChange={(e) => f("addressLine", e.target.value)}
+                            placeholder="House No, Street, City, State, ZIP"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">ID Proof / Doc</label>
+                            <input 
+                              className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none placeholder:text-gray-300"
+                              value={form.idProof}
+                              onChange={(e) => f("idProof", e.target.value)}
+                              placeholder="Aadhar, Passport, etc."
+                            />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors text-xs font-black">
+                             <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Travelers (PAX)</label>
+                             <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[9px] text-gray-400 uppercase">A:</span>
+                                  <input type="number" className="w-10 bg-transparent text-sm font-black outline-none" value={form.adults} onChange={e => f("adults", +e.target.value)} />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[9px] text-gray-400 uppercase">C:</span>
+                                  <input type="number" className="w-10 bg-transparent text-sm font-black outline-none" value={form.children} onChange={e => f("children", +e.target.value)} />
+                                </div>
+                             </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Section 3: Booking Details */}
+                    <div className="border border-[#E5E1DA] rounded-sm overflow-hidden bg-white shadow-sm">
+                      <div className="bg-gray-50/80 px-4 py-2 border-b border-[#E5E1DA]">
+                        <h3 className="text-[11px] font-black text-gray-500 uppercase tracking-widest">03. Booking Preferences</h3>
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                           <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Meal Plan</label>
+                            <select 
+                              className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none appearance-none cursor-pointer"
+                              value={form.plan || "EP"}
+                              onChange={(e) => f("plan", e.target.value)}
+                            >
+                              <option value="EP">EP - Room Only</option>
+                              <option value="CP">CP - Room + Breakfast</option>
+                              <option value="AP">AP - All Meals</option>
+                              <option value="MAP">MAP - Breakfast + Dinner</option>
+                            </select>
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Corporate</label>
+                            <select 
+                              className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none appearance-none cursor-pointer text-ellipsis overflow-hidden"
+                              value={form.companyId || ""}
+                              onChange={(e) => f("companyId", e.target.value)}
+                            >
+                              <option value="">No Corporate Link</option>
+                              {companies.filter(c => c.isActive).map(c => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-[140px_1fr] items-start py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight mt-1">Special Requests</label>
+                          <textarea 
+                            rows={2}
+                            className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none resize-none placeholder:text-gray-300 italic"
+                            value={form.specialRequests}
+                            onChange={(e) => f("specialRequests", e.target.value)}
+                            placeholder="Enter any guest requests or requirements..."
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Section 4: Other Details */}
+                    <div className="border border-[#E5E1DA] rounded-sm overflow-hidden bg-white shadow-sm">
+                      <div className="bg-gray-50/80 px-4 py-2 border-b border-[#E5E1DA]">
+                        <h3 className="text-[11px] font-black text-gray-500 uppercase tracking-widest">04. Audit & Arrival Info</h3>
+                      </div>
+                      <div className="divide-y divide-gray-100">
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Company Name</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.companyName || ""} onChange={e => f("companyName", e.target.value)} placeholder="If applicable" />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">GST Analysis</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.companyGst || ""} onChange={e => f("companyGst", e.target.value)} placeholder="GSTIN" />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Coming From</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.comingFrom || ""} onChange={e => f("comingFrom", e.target.value)} placeholder="City / Country" />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Going To</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.goingTo || ""} onChange={e => f("goingTo", e.target.value)} placeholder="Next Destination" />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Purpose</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.purposeOfVisit || ""} onChange={e => f("purposeOfVisit", e.target.value)} />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Market Seg.</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.marketSegment || ""} onChange={e => f("marketSegment", e.target.value)} placeholder="Corporate/Retail" />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-gray-100">
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Booking Src.</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.businessSource || ""} onChange={e => f("businessSource", e.target.value)} placeholder="Walk-in, OTAs, etc." />
+                          </div>
+                          <div className="grid grid-cols-[140px_1fr] items-center py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight">Vehicle Ref.</label>
+                            <input className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none" value={form.vehicleDetails || ""} onChange={e => f("vehicleDetails", e.target.value)} placeholder="UK07 AB 1234" />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-[140px_1fr] items-start py-2 px-4 hover:bg-gray-50/30 transition-colors">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-tight mt-1">General Remarks</label>
+                          <textarea 
+                            rows={3}
+                            className="w-full bg-transparent text-sm font-bold text-gray-800 outline-none resize-none placeholder:text-gray-300"
+                            value={form.remarks}
+                            onChange={(e) => f("remarks", e.target.value)}
+                            placeholder="Internal notes or staff instructions..."
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 3: Room selection */}
+                {step === "room" && (
+                  <div className="space-y-3">
+                    {/* Info banner when arriving from a reservation-without-room */}
+                    {sourceReservationId && (
+                      <div
+                        className="flex items-start gap-3 px-4 py-3 rounded-xl text-sm"
+                        style={{
+                          background: "linear-gradient(135deg, #FFF8E7, #FFF3D0)",
+                          border: `1.5px solid ${GOLD}`,
+                          color: DARKGOLD,
+                        }}
+                      >
+                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: GOLD }} />
+                        <div>
+                          <div className="font-semibold">Assign a Room for {form.guestName}</div>
+                          <div className="text-xs mt-0.5" style={{ color: "#92763A" }}>
+                            This reservation had no room assigned. Select a vacant room below to complete check-in.
+                            Rate â‚¹{customRoomRate > 0 ? customRoomRate : "â€”"}/night from reservation.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <div
+                      className="px-3 py-2 rounded-lg text-sm"
+                      style={{
+                        background: "#FFFFFF",
+                        border: `1px solid #E5E1DA`,
+                        color: DARKGOLD,
+                      }}
+                    >
+                      {form.guestName} Â· {form.adults + form.children} guests Â·{" "}
+                      {nights} nights ({formatActualCheckInDateTime(null, null, form.checkInDate, form.checkInTime)} â†’ {formatCheckOutDateTime(null, null, form.checkOutDate, form.checkOutTime)})
+                    </div>
+                    <RoomPicker
+                      rooms={hotelRooms}
+                      selected={selectedRoomId}
+                      onSelect={handleRoomSelect}
+                    />
+                  </div>
+                )}
+
+                {/* Step 4: Payment */}
+                {step === "payment" && selectedRoom && (
+                  <div className="space-y-4">
+                    {/* Editable Room Rate input */}
+                    <div
+                      className="rounded-xl p-4"
+                      style={{
+                        background: "rgba(198,167,94,0.05)",
+                        border: `1.5px solid ${GOLD}`,
+                      }}
+                    >
+                      <label
+                        className="block text-xs font-bold mb-2 uppercase tracking-wide"
+                        style={{ color: DARKGOLD }}
+                      >
+                        Room Rate (â‚¹ / night)
+                      </label>
+                      <div className="relative">
+                        <span
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold"
+                          style={{ color: GOLD }}
+                        >
+                          â‚¹
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          className="w-full pl-8 pr-4 py-3 rounded-xl outline-none text-lg font-bold"
+                          style={{
+                            border: `2px solid ${GOLD}`,
+                            color: DARKGOLD,
+                            background: "white",
+                          }}
+                          value={roomRateInput}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^0-9]/g, "");
+                            setRoomRateInput(val);
+                            setCustomRoomRate(val === "" ? 0 : Number(val));
+                          }}
+                          onKeyDown={(e) => {
+                            if (
+                              e.key !== "Backspace" &&
+                              e.key !== "Delete" &&
+                              e.key !== "ArrowLeft" &&
+                              e.key !== "ArrowRight" &&
+                              e.key !== "Tab" &&
+                              !/^\d$/.test(e.key)
+                            ) {
+                              e.preventDefault();
+                            }
+                          }}
+                        />
+                      </div>
+                      <p className="text-xs mt-1.5" style={{ color: "#9CA3AF" }}>
+                        Base rate: {formatCurrency(Number(selectedRoom.basePrice))}/night â€” you can override for this booking
+                      </p>
+                    </div>
+
+                    {/* Pricing breakdown */}
+                    <div
+                      className="rounded-xl p-4 space-y-2"
+                      style={{
+                        background: "#FFFFFF",
+                        border: `1px solid #E5E1DA`,
+                      }}
+                    >
+                      <div className="flex justify-between text-sm">
+                        <span style={{ color: "#6B7280" }}>
+                          Room {selectedRoom.roomNumber} ({selectedRoom.roomType?.name || "Standard"})
+                        </span>
+                        <span style={{ color: DARKGOLD }}>
+                          {nights} nights Ã— {formatCurrency(roomRate)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span style={{ color: "#6B7280" }}>
+                          GST ({taxInfo.rate}%)
+                        </span>
+                        <span>{formatCurrency(gst)}</span>
+                      </div>
+                      <div
+                        className="flex justify-between font-bold border-t pt-2"
+                        style={{ borderColor: "#E5E1DA" }}
+                      >
+                        <span style={{ color: DARKGOLD }}>Grand Total</span>
+                        <span style={{ color: GOLD, fontSize: "1.1rem" }}>
+                          {formatCurrency(grandTotal)}
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <label
+                        className="block text-xs font-bold mb-2 uppercase tracking-wide"
+                        style={{ color: DARKGOLD }}
+                      >
+                        Advance Payment (â‚¹)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        className="w-full px-4 py-3 rounded-xl outline-none text-lg font-medium"
+                        style={{ border: `2px solid ${BORDER}` }}

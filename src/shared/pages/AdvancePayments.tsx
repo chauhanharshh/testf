@@ -6,8 +6,9 @@ import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency, formatDate } from "../utils/format";
 import { AdvancePayment } from "../contexts/PMSContext";
-import { CreditCard, Plus, Edit3, X, Save } from "lucide-react";
+import { CreditCard, Plus, Edit3, X, Save, Printer } from "lucide-react";
 import { NumericInput } from "../components/ui/NumericInput";
+import { printAdvanceVoucher } from "../utils/generateVoucher";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -84,12 +85,23 @@ export function AdvancePayments() {
     setShowForm(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.guestName || Number(form.amount) <= 0) return;
     if (editingId) {
       updateAdvance(editingId, form);
     } else {
-      addAdvance(form);
+      const newAdv = await addAdvance(form);
+      if (newAdv) {
+        const hotel = hotels.find(h => h.id === newAdv.hotelId);
+        if (hotel) {
+          printAdvanceVoucher({
+            hotel,
+            allAdvances: advances,
+            payment: newAdv,
+            receivedBy: user?.fullName || user?.username
+          });
+        }
+      }
     }
     setShowForm(false);
   };
@@ -328,20 +340,39 @@ export function AdvancePayments() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => openEdit(adv)}
-                          className="p-1.5 rounded-lg"
-                          style={{ color: GOLD }}
-                          onMouseEnter={(e) =>
-                          (e.currentTarget.style.background =
-                            "rgba(221, 215, 204,0.1)")
-                          }
-                          onMouseLeave={(e) =>
-                            (e.currentTarget.style.background = "transparent")
-                          }
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => openEdit(adv)}
+                            className="p-1.5 rounded-lg"
+                            style={{ color: GOLD }}
+                            onMouseEnter={(e) =>
+                            (e.currentTarget.style.background =
+                              "rgba(221, 215, 204,0.1)")
+                            }
+                            onMouseLeave={(e) =>
+                              (e.currentTarget.style.background = "transparent")
+                            }
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              const hotel = hotels.find(h => h.id === adv.hotelId);
+                              if (hotel) {
+                                printAdvanceVoucher({
+                                  hotel,
+                                  allAdvances: advances,
+                                  payment: adv,
+                                  receivedBy: user?.fullName || user?.username
+                                });
+                              }
+                            }}
+                            className="p-1.5 rounded-lg text-gray-500 hover:text-blue-600"
+                            title="Print Voucher"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

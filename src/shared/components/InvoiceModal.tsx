@@ -122,8 +122,8 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
   const totalGst = Number(invoice.cgst || 0) + Number(invoice.sgst || 0);
   const subtotal = Number(invoice.subtotal || 0) - Number(invoice.bill?.restaurantCharges || 0);
   const beforeRound = subtotal + totalGst;
-  const roundOff = Math.round(beforeRound) - beforeRound;
-  const totalAmountWithoutFood = Math.round(beforeRound);
+  const roundOff = 0;
+  const totalAmountWithoutFood = beforeRound;
   const advanceAmount = Number(bill?.booking?.advanceAmount || booking?.advanceAmount || bk?.advanceAmount || 0);
 
   // Date formatting functions
@@ -501,7 +501,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
       items.push({
         date: lateChargeDate,
         type: "Late\nCheck-Out",
-        desc: `Late Check-Out Charge - checked out at ${checkOutTimeValue || '11:00'} (after 11:00 AM)`,
+        desc: `Late Check-Out Charge - checked out at ${checkOutTimeValue || '12:00'} (after 12:00 PM)`,
         charges: lateCheckoutCharge,
         discount: 0,
         gst: lateCheckoutGst,
@@ -596,7 +596,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
       : "";
 
     const lateCheckoutNoteHtml = lateCheckoutApplied
-      ? `<div class="late-checkout-note">* Late Check-Out Charge Applied: Guest checked out at ${checkOutTimeValue} (after 11:00 AM). Extra day charge has been added as per hotel policy.</div>`
+      ? `<div class="late-checkout-note">* Late Check-Out Charge Applied: Guest checked out at ${checkOutTimeValue} (after 12:00 PM). Extra day charge has been added as per hotel policy.</div>`
       : "";
 
     let itemsHtml = items.map(item => `
@@ -828,7 +828,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
           </div>
 
           <div class="rupees-box">
-            ${numberToWords(Math.round(itemsNetPayable))}
+            ${numberToWords(itemsNetPayable)}
           </div>
 
           ${lateCheckoutNoteHtml}

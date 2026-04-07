@@ -32,7 +32,7 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
     checkInDate: invoice.checkInDate ? new Date(invoice.checkInDate).toISOString().split('T')[0] : (invoice.bill?.booking?.checkInDate || ""),
     checkInTime: invoice.checkInTime || invoice.bill?.booking?.checkInTime || "12:00",
     checkOutDate: invoice.checkOutDate ? new Date(invoice.checkOutDate).toISOString().split('T')[0] : (invoice.bill?.booking?.checkOutDate || ""),
-    checkOutTime: invoice.checkOutTime || invoice.bill?.booking?.checkOutTime || "11:00",
+    checkOutTime: invoice.checkOutTime || invoice.bill?.booking?.checkOutTime || "12:00",
     roomNumber: invoice.roomNumber || invoice.bill?.booking?.roomNumber || "",
     plan: invoice.plan || invoice.bill?.booking?.plan || "EP",
     adults: invoice.adults || invoice.bill?.booking?.adults || 1,

@@ -16,5 +16,12 @@ export function numberToWords(num: number): string {
         return convert(Math.floor(n / 10000000)) + ' CRORE' + (n % 10000000 !== 0 ? ' ' + convert(n % 10000000) : '');
     }
 
-    return 'RUPEES ' + convert(Math.floor(num)) + ' ONLY';
+    const rupees = Math.floor(num);
+    const paise = Math.round((num - rupees) * 100);
+
+    let result = 'RUPEES ' + convert(rupees);
+    if (paise > 0) {
+        result += ' AND ' + convert(paise) + ' PAISE';
+    }
+    return result + ' ONLY';
 }

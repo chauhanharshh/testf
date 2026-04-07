@@ -35,7 +35,32 @@ const DARKGOLD = "var(--primary, #A8832D)";
 const BG = "var(--background, #FAF7F2)";
 const BORDER = "#E5E1DA";
 
-type WizardStep = "type" | "guest" | "room" | "payment" | "confirm";
+// Theme Section Colors — all derived from the gold palette
+const CLR_REG = "#374151";    // Slate-700  — Registration
+const CLR_GUEST = "#C6A75E"; // Gold       — Guest Details
+const CLR_CHECKIN = "#A8832D"; // Dark Gold  — Check-In
+const CLR_ROOMS = "#6B7280";  // Gray-500   — Rooms
+const CLR_OTHER = "#374151";  // Slate-700  — Other Details
+
+const FIELD_CLS = "flex-1 bg-[#FAF7F2] border border-[#E5E1DA] rounded px-3 py-1.5 text-sm text-gray-800 outline-none transition focus:border-[#C6A75E] focus:ring-1 focus:ring-[#C6A75E]/40 placeholder:text-gray-400 h-9";
+const LABEL_CLS = "text-[10px] font-black text-[#374151] uppercase tracking-widest w-32 shrink-0";
+
+const FormFieldset = ({ legend, color, children, className = "" }: { legend: string, color: string, children: React.ReactNode, className?: string }) => (
+  <div
+    className={`relative pt-6 pb-4 px-4 rounded border mb-4 ${className}`}
+    style={{ borderColor: color, background: "rgba(250,247,242,0.6)" }}
+  >
+    <div
+      className="absolute -top-3 left-4 px-2 bg-white text-[10px] font-black uppercase tracking-widest whitespace-nowrap"
+      style={{ color }}
+    >
+      {legend}
+    </div>
+    {children}
+  </div>
+);
+
+type WizardStep = "type" | "guest" | "payment" | "confirm";
 
 const EMPTY_GUEST = {
   guestName: "",
@@ -43,13 +68,14 @@ const EMPTY_GUEST = {
   guestEmail: "",
   plan: "EP",
   addressLine: "",
+  state: "",
   idProof: "",
   adults: 1,
   children: 0,
   checkInDate: "",
   checkOutDate: "",
   checkInTime: "12:00",
-  checkOutTime: "11:00",
+  checkOutTime: "12:00",
   specialRequests: "",
   advanceAmount: 0,
   paymentMode: "Cash",
@@ -298,6 +324,7 @@ export function CheckIn() {
         guestEmail: booking.guestEmail || "",
         plan: (booking as any).plan || "EP",
         addressLine: (booking as any).addressLine || "",
+        state: (booking as any).state || "",
         idProof: (booking as any).idProof || "",
         adults: booking.adults ?? 1,
         children: booking.children ?? 0,
@@ -308,7 +335,7 @@ export function CheckIn() {
           ? new Date(booking.checkOutDate).toISOString().split("T")[0]
           : tomorrow(),
         checkInTime: (booking as any).checkInTime || "12:00",
-        checkOutTime: (booking as any).checkOutTime || hotel?.checkOutTime || "11:00",
+        checkOutTime: (booking as any).checkOutTime || hotel?.checkOutTime || "12:00",
         specialRequests: (booking as any).specialRequests || "",
         advanceAmount: Number(booking.advanceAmount) || 0,
         paymentMode: (booking as any).paymentMode || "Cash",
@@ -335,7 +362,7 @@ export function CheckIn() {
       setSelectedRoomId("");
       setCheckInType("walkin");
       setMode("walkin");
-      setStep("room"); // jump straight to room selection
+      setStep("guest"); // jump straight to guest details (room selection is now in Step 2)
       return;
     }
 
@@ -348,7 +375,7 @@ export function CheckIn() {
         checkInDate: booking.checkInDate,
         checkOutDate: booking.checkOutDate,
         checkInTime: actualCheckInTime,
-        checkOutTime: booking.checkOutTime || hotel?.checkOutTime || "11:00",
+        checkOutTime: booking.checkOutTime || hotel?.checkOutTime || "12:00",
         roomPrice: Number(booking.roomPrice || 0),
       } as any);
       showSuccess(
@@ -436,13 +463,12 @@ export function CheckIn() {
 
   const stepTitles: Record<WizardStep, string> = {
     type: "Choose Check-In Type",
-    guest: "Guest Details",
-    room: "Select Room",
+    guest: "Guest Details & Room Selection",
     payment: "Payment & Advance",
     confirm: "Confirm Check-In",
   };
 
-  const steps: WizardStep[] = ["type", "guest", "room", "payment", "confirm"];
+  const steps: WizardStep[] = ["type", "guest", "payment", "confirm"];
   const currentIdx = steps.indexOf(step);
 
   const canNext = () => {
@@ -452,9 +478,9 @@ export function CheckIn() {
         !!form.guestName &&
         !!form.guestPhone &&
         !!form.checkInDate &&
-        !!form.checkOutDate
+        !!form.checkOutDate &&
+        !!selectedRoomId
       );
-    if (step === "room") return !!selectedRoomId;
     if (step === "payment") return true;
     return true;
   };
@@ -494,7 +520,7 @@ export function CheckIn() {
     return (
       <AppLayout title="Walk-In Wizard">
         <div className="space-y-6">
-          <div className="max-w-2xl mx-auto space-y-4 sm:space-y-5">
+          <div className="mx-auto w-full max-w-full space-y-4 sm:space-y-5">
             {/* Back + progress */}
             <div className="flex items-center gap-4">
               <button
@@ -543,20 +569,7 @@ export function CheckIn() {
                 <p className="text-xs mt-0.5" style={{ color: "#9CA3AF" }}>
                   Step {currentIdx + 1} of {steps.length}
                 </p>
-                {step === "guest" && (
-                  <div className="absolute top-1/2 -translate-y-1/2 right-6 w-48">
-                    <label className="block text-[10px] font-bold mb-0.5 uppercase tracking-wide" style={{ color: DARKGOLD }}>
-                      Registration No.
-                    </label>
-                    <input
-                      className="w-full px-2 py-1 rounded-md outline-none text-xs"
-                      style={{ border: `1px solid ${GOLD}`, background: "rgba(184,134,11,0.03)" }}
-                      value={form.registrationNumber}
-                      onChange={(e) => f("registrationNumber", e.target.value)}
-                      placeholder="REG-0000"
-                    />
-                  </div>
-                )}
+
               </div>
 
               <div className="p-6">
@@ -709,414 +722,326 @@ export function CheckIn() {
 
                 {/* Step 2: Guest details */}
                 {step === "guest" && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="col-span-2">
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Guest Full Name <span className="mandatory-star">*</span>
-                      </label>
-                      <input
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.guestName}
-                        onChange={(e) => f("guestName", e.target.value)}
-                        placeholder="e.g. Rajesh Kumar"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Phone <span className="mandatory-star">*</span>
-                      </label>
-                      <input
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.guestPhone}
-                        onChange={(e) => f("guestPhone", e.target.value)}
-                        placeholder="+91 98765 43210"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.guestEmail}
-                        onChange={(e) => f("guestEmail", e.target.value)}
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Address
-                      </label>
-                      <input
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.addressLine}
-                        onChange={(e) => f("addressLine", e.target.value)}
-                        placeholder="Home address"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        ID Proof
-                      </label>
-                      <input
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.idProof}
-                        onChange={(e) => f("idProof", e.target.value)}
-                        placeholder="Aadhar / Passport No."
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Guests
-                      </label>
-                      <div className="flex gap-2">
-                        <div className="flex-1">
-                          <div
-                            className="text-xs mb-1"
-                            style={{ color: "#9CA3AF" }}
-                          >
-                            Adults
-                          </div>
+                  <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
+
+                    {/* Section 1: Registration Details */}
+                    <FormFieldset legend="Registration Details" color={CLR_REG}>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                        <div className="flex items-center gap-3">
+                          <label className="text-[11px] font-black text-gray-500 uppercase w-32">Registration Date</label>
                           <input
-                            type="number"
-                            min={1}
-                            max={10}
-                            className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                            style={{ border: `2px solid ${BORDER}` }}
-                            value={form.adults}
-                            onChange={(e) => f("adults", +e.target.value)}
+                            type="date"
+                            className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none focus:border-slate-500"
+                            value={form.checkInDate}
+                            onChange={(e) => f("checkInDate", e.target.value)}
                           />
                         </div>
-                        <div className="flex-1">
-                          <div
-                            className="text-xs mb-1"
-                            style={{ color: "#9CA3AF" }}
-                          >
-                            Children
-                          </div>
+                        <div className="flex items-center gap-3">
+                          <label className="text-[11px] font-black text-gray-500 uppercase w-32"><span className="text-red-500 text-lg mr-1">*</span> Registration Number</label>
                           <input
-                            type="number"
-                            min={0}
-                            max={10}
-                            className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                            style={{ border: `2px solid ${BORDER}` }}
-                            value={form.children}
-                            onChange={(e) => f("children", +e.target.value)}
+                            className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none focus:border-slate-500"
+                            value={form.registrationNumber}
+                            onChange={(e) => f("registrationNumber", e.target.value)}
+                            placeholder="Enter Number"
                           />
                         </div>
                       </div>
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Check-In Date <span className="mandatory-star">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.checkInDate}
-                        onChange={(e) => f("checkInDate", e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Check-In Time
-                      </label>
-                      <input
-                        type="time"
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.checkInTime}
-                        onChange={(e) => f("checkInTime", e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Check-Out Date <span className="mandatory-star">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.checkOutDate}
-                        onChange={(e) => f("checkOutDate", e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Check-Out Time
-                      </label>
-                      <input
-                        type="time"
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.checkOutTime}
-                        onChange={(e) => f("checkOutTime", e.target.value)}
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Plan
-                      </label>
-                      <select
-                        className="w-full px-3 py-3 rounded-lg outline-none text-sm"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.plan || "EP"}
-                        onChange={(e) => f("plan", e.target.value)}
-                      >
-                        <option value="EP">EP - European Plan (Room Only)</option>
-                        <option value="CP">CP - Continental Plan (Room + Breakfast)</option>
-                        <option value="AP">AP - American Plan (All Meals)</option>
-                        <option value="MAP">MAP - Modified American Plan (Breakfast + Dinner)</option>
-                      </select>
-                    </div>
-                    <div className="col-span-2">
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Corporate Client / Company
-                      </label>
-                      <select
-                        className="w-full px-3 py-2.5 rounded-lg text-sm bg-white outline-none cursor-pointer transition-shadow focus:shadow-md"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.companyId || ""}
-                        onChange={(e) => f("companyId", e.target.value)}
-                      >
-                        <option value="">-- Optional: Select Company --</option>
-                        {companies.filter(c => c.isActive).map(c => (
-                          <option key={c.id} value={c.id}>
-                            {c.name} {c.gstNumber ? `(GST: ${c.gstNumber})` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-span-2">
-                      <label
-                        className="block text-xs font-bold mb-1 uppercase tracking-wide"
-                        style={{ color: DARKGOLD }}
-                      >
-                        Special Requests
-                      </label>
-                      <textarea
-                        rows={2}
-                        className="w-full px-3 py-2.5 rounded-lg outline-none text-sm resize-none"
-                        style={{ border: `2px solid ${BORDER}` }}
-                        value={form.specialRequests}
-                        onChange={(e) => f("specialRequests", e.target.value)}
-                        placeholder="Any special requests or notes…"
-                      />
-                    </div>
+                    </FormFieldset>
 
-                    {/* Other Details Section */}
-                    <div className="col-span-2 mt-4 text-left">
-                      <div
-                        className="p-4 rounded-xl space-y-4"
-                        style={{ background: "#FBFAF8", border: `1px solid ${BORDER}` }}
-                      >
-                        <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: DARKGOLD, fontFamily: "Times New Roman, serif" }}>
-                          <FileText className="w-4 h-4" /> Other Details
-                        </h3>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Company (Optional)
-                            </label>
+                    {/* Section 2: Guest's Details */}
+                    <FormFieldset legend="Guest's Details" color={CLR_GUEST}>
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-3 w-full">
+                          <label className={LABEL_CLS}>Enter Guest Name</label>
+                          <input
+                            className={FIELD_CLS}
+                            value={form.guestName}
+                            onChange={(e) => f("guestName", e.target.value)}
+                            placeholder="Enter Guest Name"
+                          />
+                          <span className="text-[#C6A75E] text-base font-bold">*</span>
+                        </div>
+                        {/* Mobile Number */}
+                        <div className="flex items-center gap-3 w-full">
+                          <label className={LABEL_CLS}>Mobile Number</label>
+                          <input
+                            className={FIELD_CLS}
+                            value={form.guestPhone}
+                            onChange={(e) => f("guestPhone", e.target.value)}
+                            placeholder="Enter Mobile Number"
+                            maxLength={15}
+                          />
+                          <span className="text-[#C6A75E] text-base font-bold">*</span>
+                        </div>
+                        {/* Address */}
+                        <div className="flex items-start gap-3 w-full">
+                          <label className={`${LABEL_CLS} pt-2`}>Address</label>
+                          <textarea
+                            className="flex-1 bg-[#FAF7F2] border border-[#E5E1DA] rounded px-3 py-1.5 text-sm text-gray-800 outline-none transition focus:border-[#C6A75E] focus:ring-1 focus:ring-[#C6A75E]/40 placeholder:text-gray-400 resize-none"
+                            rows={2}
+                            value={form.addressLine}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              f("addressLine", val);
+                              const ST: Record<string, string> = {
+                                "andhra pradesh": "Andhra Pradesh", "arunachal pradesh": "Arunachal Pradesh",
+                                "assam": "Assam", "bihar": "Bihar", "chhattisgarh": "Chhattisgarh",
+                                "goa": "Goa", "gujarat": "Gujarat", "haryana": "Haryana",
+                                "himachal pradesh": "Himachal Pradesh", "jharkhand": "Jharkhand",
+                                "karnataka": "Karnataka", "kerala": "Kerala", "madhya pradesh": "Madhya Pradesh",
+                                "maharashtra": "Maharashtra", "manipur": "Manipur", "meghalaya": "Meghalaya",
+                                "mizoram": "Mizoram", "nagaland": "Nagaland", "odisha": "Odisha",
+                                "punjab": "Punjab", "rajasthan": "Rajasthan", "sikkim": "Sikkim",
+                                "tamil nadu": "Tamil Nadu", "telangana": "Telangana", "tripura": "Tripura",
+                                "uttar pradesh": "Uttar Pradesh", "uttarakhand": "Uttarakhand",
+                                "west bengal": "West Bengal", "delhi": "Delhi",
+                                "jammu and kashmir": "Jammu & Kashmir", "ladakh": "Ladakh",
+                                "chandigarh": "Chandigarh", "puducherry": "Puducherry",
+                                "andaman and nicobar": "Andaman & Nicobar Islands",
+                                "dadra and nagar haveli": "Dadra & Nagar Haveli",
+                                "daman and diu": "Daman & Diu", "lakshadweep": "Lakshadweep",
+                              };
+                              const lower = val.toLowerCase();
+                              const found = Object.keys(ST).find((s) => lower.includes(s));
+                              if (found) f("state", ST[found]);
+                            }}
+                            placeholder="Enter full address"
+                          />
+                        </div>
+                        {/* State */}
+                        <div className="flex items-center gap-3 w-full">
+                          <label className={LABEL_CLS}>State</label>
+                          <select
+                            className={FIELD_CLS}
+                            value={form.state}
+                            onChange={(e) => f("state", e.target.value)}
+                          >
+                            <option value="">-- Select State --</option>
+                            {["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Delhi","Jammu & Kashmir","Ladakh","Chandigarh","Puducherry","Andaman & Nicobar Islands","Dadra & Nagar Haveli","Daman & Diu","Lakshadweep"].map((s) => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-1">
+                          <div className="flex items-center gap-3">
+                            <label className={LABEL_CLS}>Type of Guest</label>
+                            <select
+                              className={FIELD_CLS + " opacity-70 cursor-not-allowed"}
+                              value={checkInType === "walkin" ? "Walk-In-Guest" : "Reservation-Guest"}
+                              disabled
+                            >
+                              <option>Walk-In-Guest</option>
+                              <option>Reservation-Guest</option>
+                            </select>
+                            <span className="text-[#C6A75E] text-base font-bold">*</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[10px] font-black text-[#374151] uppercase tracking-widest w-20 text-right shrink-0">PAX Adults</label>
                             <input
                               type="text"
-                              className="w-full px-3 py-2.5 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.companyName || ""}
-                              onChange={(e) => f("companyName", e.target.value)}
-                              placeholder="Enter Company Name"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              className="w-16 bg-[#FAF7F2] border border-[#E5E1DA] rounded px-2 text-sm text-gray-800 font-semibold h-9 outline-none transition focus:border-[#C6A75E] focus:ring-1 focus:ring-[#C6A75E]/40"
+                              value={form.adults || ""}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/[^0-9]/g, "");
+                                f("adults", val === "" ? 0 : Number(val));
+                              }}
+                              placeholder="0"
                             />
+                            <span className="text-[#C6A75E] text-base font-bold">*</span>
                           </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Company GST (Optional)
-                            </label>
-                            <input
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.companyGst || ""}
-                              onChange={(e) => f("companyGst", e.target.value)}
-                              placeholder="Company GSTIN (if any)"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Coming From
-                            </label>
-                            <input
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.comingFrom}
-                              onChange={(e) => f("comingFrom", e.target.value)}
-                              placeholder="Previous location"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Going To
-                            </label>
-                            <input
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.goingTo}
-                              onChange={(e) => f("goingTo", e.target.value)}
-                              placeholder="Next destination"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Purpose of Visit <span className="mandatory-star">*</span>
-                            </label>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[10px] font-black text-[#374151] uppercase tracking-widest w-24 text-right shrink-0">PAX Children</label>
                             <input
                               type="text"
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.purposeOfVisit}
-                              onChange={(e) => f("purposeOfVisit", e.target.value)}
-                              placeholder="e.g. Tourism, Business, etc."
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Market Segment
-                            </label>
-                            <input
-                              type="text"
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.marketSegment}
-                              onChange={(e) => f("marketSegment", e.target.value)}
-                              placeholder="e.g. Corporate, Online, Agent"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Business Source
-                            </label>
-                            <input
-                              type="text"
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.businessSource}
-                              onChange={(e) => f("businessSource", e.target.value)}
-                              placeholder="e.g. Booking.com, MMT, Walk-in"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Vehicle Details
-                            </label>
-                            <input
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.vehicleDetails}
-                              onChange={(e) => f("vehicleDetails", e.target.value)}
-                              placeholder="UP07 AB 1234"
-                            />
-                          </div>
-                          <div className="col-span-1 md:col-span-2">
-                            <label className="block text-[10px] font-bold mb-1 uppercase tracking-wider" style={{ color: "#9CA3AF" }}>
-                              Remarks
-                            </label>
-                            <textarea
-                              rows={3}
-                              className="w-full px-3 py-2 rounded-lg outline-none text-sm resize-none bg-white"
-                              style={{ border: `1px solid ${BORDER}` }}
-                              value={form.remarks}
-                              onChange={(e) => f("remarks", e.target.value)}
-                              placeholder="Extra guest notes or special instructions."
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              className="w-16 bg-[#FAF7F2] border border-[#E5E1DA] rounded px-2 text-sm text-gray-800 font-semibold h-9 outline-none transition focus:border-[#C6A75E] focus:ring-1 focus:ring-[#C6A75E]/40"
+                              value={form.children || ""}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/[^0-9]/g, "");
+                                f("children", val === "" ? 0 : Number(val));
+                              }}
+                              placeholder="0"
                             />
                           </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
-                )}
+                    </FormFieldset>
 
-                {/* Step 3: Room selection */}
-                {step === "room" && (
-                  <div className="space-y-3">
-                    {/* Info banner when arriving from a reservation-without-room */}
-                    {sourceReservationId && (
-                      <div
-                        className="flex items-start gap-3 px-4 py-3 rounded-xl text-sm"
-                        style={{
-                          background: "linear-gradient(135deg, #FFF8E7, #FFF3D0)",
-                          border: `1.5px solid ${GOLD}`,
-                          color: DARKGOLD,
-                        }}
-                      >
-                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: GOLD }} />
-                        <div>
-                          <div className="font-semibold">Assign a Room for {form.guestName}</div>
-                          <div className="text-xs mt-0.5" style={{ color: "#92763A" }}>
-                            This reservation had no room assigned. Select a vacant room below to complete check-in.
-                            Rate ₹{customRoomRate > 0 ? customRoomRate : "—"}/night from reservation.
+                    {/* Section 3: Check In Details */}
+                    <FormFieldset legend="Check In Details" color={CLR_CHECKIN}>
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                          <div className="flex items-center gap-3 md:col-span-2">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Check In Date</label>
+                            <input
+                              type="date"
+                              className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none"
+                              value={form.checkInDate}
+                              onChange={(e) => f("checkInDate", e.target.value)}
+                            />
+                            <span className="text-red-500 text-lg ml-1">*</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-12 text-right">Time</label>
+                            <input
+                              type="time"
+                              className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none"
+                              value={form.checkInTime}
+                              onChange={(e) => f("checkInTime", e.target.value)}
+                            />
+                            <span className="text-red-500 text-lg ml-1">*</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-12 text-right">Nights</label>
+                            <input
+                              type="text"
+                              className="w-16 bg-gray-100 border border-gray-300 rounded-sm px-2 py-1 text-sm font-black h-9 outline-none"
+                              value={calculateRoomDays(form.checkInDate, form.checkOutDate)}
+                              readOnly
+                            />
+                            <span className="text-red-500 text-lg ml-1">*</span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                          <div className="flex items-center gap-3 md:col-span-2">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Exp. Check Out Date</label>
+                            <input
+                              type="date"
+                              className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none"
+                              value={form.checkOutDate}
+                              onChange={(e) => f("checkOutDate", e.target.value)}
+                            />
+                            <span className="text-red-500 text-lg ml-1">*</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-12 text-right">Time</label>
+                            <input
+                              type="time"
+                              className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none"
+                              value={form.checkOutTime}
+                              onChange={(e) => f("checkOutTime", e.target.value)}
+                            />
+                            <span className="text-red-500 text-lg ml-1">*</span>
                           </div>
                         </div>
                       </div>
-                    )}
-                    <div
-                      className="px-3 py-2 rounded-lg text-sm"
-                      style={{
-                        background: "#FFFFFF",
-                        border: `1px solid #E5E1DA`,
-                        color: DARKGOLD,
-                      }}
-                    >
-                      {form.guestName} · {form.adults + form.children} guests ·{" "}
-                      {nights} nights ({formatActualCheckInDateTime(null, null, form.checkInDate, form.checkInTime)} → {formatCheckOutDateTime(null, null, form.checkOutDate, form.checkOutTime)})
-                    </div>
-                    <RoomPicker
-                      rooms={hotelRooms}
-                      selected={selectedRoomId}
-                      onSelect={handleRoomSelect}
-                    />
+                    </FormFieldset>
+
+                    {/* Section 4: Select Rooms and Room Plans */}
+                    <FormFieldset legend="Select Rooms and Room Plans" color={CLR_ROOMS}>
+                      <div className="space-y-4">
+                        {/* Info banner when arriving from a reservation-without-room */}
+                        {sourceReservationId && (
+                          <div
+                            className="flex items-start gap-3 px-4 py-3 rounded-xl text-sm mb-4"
+                            style={{
+                              background: "linear-gradient(135deg, #FFF8E7, #FFF3D0)",
+                              border: `1.5px solid ${GOLD}`,
+                              color: DARKGOLD,
+                            }}
+                          >
+                            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: GOLD }} />
+                            <div>
+                              <div className="font-semibold">Assign a Room for {form.guestName}</div>
+                              <div className="text-xs mt-0.5" style={{ color: "#92763A" }}>
+                                This reservation had no room assigned. Select a vacant room below to complete check-in.
+                                Rate ₹{customRoomRate > 0 ? customRoomRate : "—"}/night from reservation.
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-24">Room Plan</label>
+                            <select
+                              className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-9 outline-none"
+                              value={form.plan || "NA"}
+                              onChange={(e) => f("plan", e.target.value)}
+                            >
+                              <option value="NA">NA</option>
+                              <option value="EP">EP</option>
+                              <option value="CP">CP</option>
+                              <option value="MAP">MAP</option>
+                              <option value="AP">AP</option>
+                            </select>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Selected Room</label>
+                            <div className="flex-1 bg-gray-100 border border-gray-300 rounded-sm px-3 py-1.5 text-xs font-black min-h-[36px] flex items-center">
+                              {selectedRoom ? `Room ${selectedRoom.roomNumber} - ${selectedRoom.roomType?.name}` : "None Selected"}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-dashed" style={{ borderColor: BORDER }}>
+                          <p className="text-[10px] font-black text-gray-400 uppercase mb-3 tracking-widest">Available Vacant Rooms</p>
+                          <RoomPicker
+                            rooms={hotelRooms}
+                            selected={selectedRoomId}
+                            onSelect={handleRoomSelect}
+                          />
+                        </div>
+                      </div>
+                    </FormFieldset>
+
+                    {/* Section 5: Other Details */}
+                    <FormFieldset legend="Other Details" color={CLR_OTHER}>
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-3">
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Coming From</label>
+                            <input className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.comingFrom} onChange={e => f("comingFrom", e.target.value)} />
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-24">Going To</label>
+                            <input className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.goingTo} onChange={e => f("goingTo", e.target.value)} />
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Purpose of Visit</label>
+                            <select className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.purposeOfVisit} onChange={e => f("purposeOfVisit", e.target.value)}>
+                              <option value="Tourism">Tourism</option>
+                              <option value="Business">Business</option>
+                              <option value="Other">Other</option>
+                            </select>
+                            <span className="text-red-500 text-lg ml-1">*</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-24">Market Seg.</label>
+                            <select className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.marketSegment} onChange={e => f("marketSegment", e.target.value)}>
+                              <option value="">Select Segment</option>
+                              <option value="Corporate">Corporate</option>
+                              <option value="Retail">Retail</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3">
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Business Source</label>
+                            <select className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.businessSource} onChange={e => f("businessSource", e.target.value)}>
+                              <option value="">Select Source</option>
+                              <option value="Walk-in">Walk-in</option>
+                              <option value="OTA">OTA</option>
+                            </select>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Vehicle Details</label>
+                            <input className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.vehicleDetails} onChange={e => f("vehicleDetails", e.target.value)} placeholder="Registration Number" />
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Remarks</label>
+                            <input className="flex-1 bg-gray-50 border border-gray-300 rounded-sm px-2 py-1 text-sm font-bold h-8 outline-none" value={form.remarks} onChange={e => f("remarks", e.target.value)} />
+                          </div>
+                        </div>
+                      </div>
+                    </FormFieldset>
                   </div>
                 )}
+
+
 
                 {/* Step 4: Payment */}
                 {step === "payment" && selectedRoom && (
@@ -1360,42 +1285,44 @@ export function CheckIn() {
                   </div>
                 )}
               </div>
-
-              {/* Step nav */}
-              {(step !== "type" || checkInType === "walkin") &&
-                step !== "confirm" && (
-                  <div
-                    className="px-6 py-4 flex justify-between gap-3"
-                    style={{ borderTop: `1px solid ${BORDER}` }}
-                  >
-                    <button
-                      onClick={step === "guest" ? () => setStep("type") : goPrev}
-                      className="px-4 py-2 rounded-xl text-sm"
-                      style={{ border: `1px solid ${BORDER}`, color: DARKGOLD }}
-                    >
-                      Back
-                    </button>
-                    {checkInType === "walkin" && (
-                      <button
-                        onClick={goNext}
-                        disabled={!canNext()}
-                        className="px-6 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-40"
-                        style={{
-                          background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})`,
-                        }}
-                      >
-                        {step === "payment" ? "Review & Confirm" : "Continue"} →
-                      </button>
-                    )}
-                  </div>
-                )}
+              {/* Footer Actions */}
+              <div
+                className="px-6 py-4 bg-gray-50 border-t flex items-center justify-between"
+                style={{ borderColor: BORDER }}
+              >
+                <button
+                  onClick={goPrev}
+                  disabled={step === "type"}
+                  className="px-8 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center gap-2 uppercase tracking-wider disabled:opacity-30 disabled:cursor-not-allowed"
+                  style={{
+                    background: "#FFFFFF",
+                    border: `1.5px solid ${GOLD}`,
+                    color: DARKGOLD
+                  }}
+                >
+                  <ChevronRight className="w-4 h-4 rotate-180" /> Back
+                </button>
+                <button
+                  onClick={step === "confirm" ? handleWalkIn : goNext}
+                  disabled={!canNext()}
+                  className="px-10 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2 text-white uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})`,
+                    boxShadow: "0 4px 12px rgba(198, 167, 94, 0.2)"
+                  }}
+                >
+                  {step === "confirm" ? "Save Record" : "Next Step"}
+                  {step !== "confirm" && <ChevronRight className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
         </div>
+
         {previewBooking && (
           <BookingPreviewModal
             booking={previewBooking}
-            room={rooms.find(r => r.id === previewBooking.roomId)}
+            room={rooms.find((r) => r.id === previewBooking.roomId)}
             onClose={() => setPreviewBooking(null)}
           />
         )}

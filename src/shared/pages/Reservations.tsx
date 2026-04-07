@@ -24,7 +24,7 @@ const emptyBooking = (hotelId: string, hotel?: any, businessDay?: string | null)
   checkInDate: businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0],
   checkOutDate: "",
   checkInTime: hotel?.checkInTime || "12:00",
-  checkOutTime: hotel?.checkOutTime || "11:00",
+  checkOutTime: hotel?.checkOutTime || "12:00",
   adults: 1,
   children: 0,
   totalAmount: 0,
@@ -92,7 +92,7 @@ export function Reservations() {
         setForm(f => ({
           ...f,
           checkInTime: hotel.checkInTime || "12:00",
-          checkOutTime: hotel.checkOutTime || "11:00"
+          checkOutTime: hotel.checkOutTime || "12:00"
         }));
       }
     }
@@ -224,7 +224,7 @@ export function Reservations() {
     if (!checkIn || !checkOut) return;
 
     const cinTime = checkInTime ?? form.checkInTime ?? "12:00";
-    const coutTime = checkOutTime ?? form.checkOutTime ?? "11:00";
+    const coutTime = checkOutTime ?? form.checkOutTime ?? "12:00";
 
     const nights = calculateRoomDays(`${checkIn}T${cinTime}`, `${checkOut}T${coutTime}`);
     const p = price !== undefined ? price : ((form as any).roomPrice || 0);

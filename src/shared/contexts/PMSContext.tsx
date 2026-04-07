@@ -1570,12 +1570,12 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         // await fetchAll(true);
         const generatedInvoiceId = res.data?.data?.id;
         if (generatedInvoiceId && payload.roomId) {
-            try {
-                await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
-                res.data.data.status = 'paid';
-            } catch (payErr) {
-                console.error("Auto-payment for room item failed:", payErr);
-            }
+          try {
+            await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
+            res.data.data.status = 'paid';
+          } catch (payErr) {
+            console.error("Auto-payment for room item failed:", payErr);
+          }
         }
         return res.data.data;
       } catch (error: any) {
@@ -1628,12 +1628,12 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         // await fetchAll(true);
         const generatedInvoiceId = invoiceRes.data?.data?.id;
         if (generatedInvoiceId && id.roomId) {
-            try {
-                await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
-                invoiceRes.data.data.status = 'paid';
-            } catch (payErr) {
-                console.error("Auto-payment for room item failed:", payErr);
-            }
+          try {
+            await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
+            invoiceRes.data.data.status = 'paid';
+          } catch (payErr) {
+            console.error("Auto-payment for room item failed:", payErr);
+          }
         }
         return invoiceRes.data.data;
       }
@@ -1673,12 +1673,12 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       // await fetchAll(true);
       const generatedInvoiceId = res.data?.data?.id;
       if (generatedInvoiceId && ((existingOrder as any)?.roomId || (existingOrder as any)?.room?.id)) {
-          try {
-              await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
-              res.data.data.status = 'paid';
-          } catch (payErr) {
-              console.error("Auto-payment for room item failed:", payErr);
-          }
+        try {
+          await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
+          res.data.data.status = 'paid';
+        } catch (payErr) {
+          console.error("Auto-payment for room item failed:", payErr);
+        }
       }
       return res.data.data;
     } catch (error: any) {
@@ -1767,13 +1767,13 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     // Fixed: pass explicit hotelId and use dedicated POST /pay endpoint to resolve 404
     const resolvedHotelId = hotelId || currentHotelId || localStorage.getItem("pms_hotel_ctx") || undefined;
     const config = resolvedHotelId ? { headers: { 'X-Hotel-ID': resolvedHotelId } } : {};
-    
-    const res = await api.post(`/restaurant/invoices/${id}/pay`, { 
-      status: 'paid', 
+
+    const res = await api.post(`/restaurant/invoices/${id}/pay`, {
+      status: 'paid',
       paymentMethod,
-      hotelId: resolvedHotelId 
+      hotelId: resolvedHotelId
     }, config);
-    
+
     return res.data.data;
   };
 

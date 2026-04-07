@@ -121,7 +121,7 @@ export function BillSettlement() {
          setCheckInDate(booking.checkInDate?.split('T')[0] || "");
          setCheckInTime(booking.checkInTime || "14:00");
          setCheckOutDate(booking.checkOutDate?.split('T')[0] || "");
-         setCheckOutTime(booking.checkOutTime || "11:00");
+         setCheckOutTime(booking.checkOutTime || "12:00");
 
       } catch (err: any) {
          console.error("Failed to fetch settlement data:", err);
@@ -135,19 +135,21 @@ export function BillSettlement() {
       if (!checkIn || !checkOut) return 1;
       return calculateRoomDays(
          `${checkIn}T${checkInTime || "14:00"}`,
-         `${checkOut}T${checkOutTime || "11:00"}`,
+         `${checkOut}T${checkOutTime || "12:00"}`,
       );
    };
 
-   const roomTotal = Math.round(roomRate * nights);
+   const round2 = (v: number) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+
+   const roomTotal = round2(roomRate * nights);
    const miscTotal = miscCharges.reduce((sum, c) => sum + (Number(c.amount) * (c.quantity || 1)), 0);
-   const subtotal = roomTotal + miscTotal;
+   const subtotal = round2(roomTotal + miscTotal);
 
    const taxInfo = useMemo(() => calculateRoomTax(roomRate, nights), [roomRate, nights]);
-   const taxAmount = Math.round(taxInfo.amount);
+   const taxAmount = taxInfo.amount;
 
-   const grandTotal = Math.max(0, subtotal - discount + taxAmount);
-   const balanceDue = Math.max(0, grandTotal - advancePaid);
+   const grandTotal = round2(Math.max(0, subtotal - discount + taxAmount));
+   const balanceDue = round2(Math.max(0, grandTotal - advancePaid));
 
    const handleAddMiscCharge = async () => {
       if (!newCharge.description || newCharge.amount <= 0) {
@@ -230,8 +232,10 @@ export function BillSettlement() {
 
          // PHASE 2: Finalize settlement and room status
          toast.loading("Phase 2/3: Finalizing settlement & room status...", { id: toastId });
+         // Use the server's exact balance to avoid rounding mismatch (e.g. 2619.75 vs 2620)
+         const serverBalanceDue = Number(bookingData?.balanceDue ?? balanceDue);
          await api.put(`/bookings/${id}/check-out`, {
-            finalPayment: balanceDue,
+            finalPayment: serverBalanceDue,
             paymentMode: paymentMode || "cash",
          });
 
@@ -390,7 +394,7 @@ export function BillSettlement() {
                            />
                         </FormItem>
                         <FormItem label="Total Other Charges" labelWidth="200px">
-                           <span className="text-base font-bold text-gray-900 border-b border-gray-200 min-w-[140px] text-right pb-1">₹{miscTotal.toLocaleString()}</span>
+                           <span className="text-base font-bold text-gray-900 border-b border-gray-200 min-w-[140px] text-right pb-1">₹{miscTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </FormItem>
                         <FormItem label="Applied Discount" labelWidth="200px">
                            <input type="number" value={discount || 0} onChange={e => setDiscount(Number(e.target.value) || 0)} className="text-base font-bold border border-gray-300 px-3 py-1 w-32 text-right text-red-600 focus:outline-none focus:ring-1 focus:ring-[#C6A75E]" />
@@ -402,7 +406,7 @@ export function BillSettlement() {
                         </FormItem>
                         <FormItem label="Net Balance Due" labelWidth="200px">
                            <span className="text-2xl font-black text-red-600 bg-red-50 px-6 py-2 border-2 border-red-200 min-w-[140px] text-right shadow-sm tracking-tighter">
-                              ₹{balanceDue.toLocaleString()}
+                              ₹{balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                            </span>
                         </FormItem>
                      </div>
@@ -432,7 +436,7 @@ export function BillSettlement() {
                                     </span>
                                  </td>
                                  <td className="py-2.5 px-4 border-r border-gray-200 font-bold text-gray-700 italic">{charge.description}</td>
-                                 <td className="py-2.5 px-4 border-r border-gray-200 text-right font-black text-gray-900">₹{charge.amount.toLocaleString()}</td>
+                                 <td className="py-2.5 px-4 border-r border-gray-200 text-right font-black text-gray-900">₹{charge.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                  <td className="py-2.5 px-4 text-center">
                                     <button 
                                        onClick={() => handleDeleteCharge(charge.id)} 
@@ -503,7 +507,7 @@ export function BillSettlement() {
                   <div className="flex items-center gap-6">
                      <div className="flex flex-col">
                         <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">Net Folio Due</p>
-                        <p className="text-xl font-black text-red-600 tracking-tighter leading-none">₹{balanceDue.toLocaleString()}</p>
+                        <p className="text-xl font-black text-red-600 tracking-tighter leading-none">₹{balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                      </div>
                      <div className="h-8 w-px bg-gray-100 hidden sm:block"></div>
 

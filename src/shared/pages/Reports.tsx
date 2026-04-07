@@ -14,6 +14,12 @@ import {
   PieChart,
   Pie,
   Cell,
+  LineChart,
+  Line,
+  AreaChart,
+  Area,
+  CartesianGrid,
+  Legend,
 } from "recharts";
 import { BarChart3, Printer } from "lucide-react";
 
@@ -153,6 +159,55 @@ export function Reports() {
     .filter((e) => filterHotel === "all" || e.hotelId === filterHotel)
     .reduce((s, e) => s + Number(e.amount || 0), 0);
 
+  // --- New Visualizations Data ---
+
+  // 1. Revenue Mix (Room vs Restaurant)
+  const revenueMixData = [
+    { name: "Room Revenue", value: totalRoomRevenue, color: GOLD },
+    { name: "Restaurant", value: totalRestRevenue, color: "#16a34a" },
+  ].filter(d => d.value > 0);
+
+  // 2. Revenue Trend (Daily - Last 15 Days)
+  const last15Days = Array.from({ length: 15 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (14 - i));
+    return d.toISOString().split("T")[0];
+  });
+
+  const trendData = last15Days.map(date => {
+    const dayBookings = bookings.filter(b => {
+      const bDate = new Date(b.checkOutDate || b.createdAt).toISOString().split("T")[0];
+      return bDate === date && (filterHotel === "all" || b.hotelId === filterHotel);
+    });
+    const dayOrders = restaurantOrders.filter(o => {
+      const oDate = new Date(o.createdAt).toISOString().split("T")[0];
+      return oDate === date && (filterHotel === "all" || o.hotelId === filterHotel) && o.status === "billed";
+    });
+
+    return {
+      date: date.split("-").slice(1).join("/"),
+      "Room": dayBookings.reduce((s, b) => s + Number(b.totalAmount || 0), 0),
+      "Rest": dayOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0),
+    };
+  });
+
+  // 3. Booking Duration Distribution (Histogram)
+  const durationMap = new Map<string, number>();
+  bookings
+    .filter(b => (filterHotel === "all" || b.hotelId === filterHotel) && (b.status === "checked_in" || b.status === "checked_out"))
+    .forEach(b => {
+      const ci = new Date(b.checkInDate);
+      const co = new Date(b.checkOutDate || new Date());
+      const nights = Math.max(1, Math.round((co.getTime() - ci.getTime()) / (1000 * 60 * 60 * 24)));
+      const label = nights === 1 ? "1 Night" : nights <= 3 ? "2-3 Nights" : nights <= 7 ? "4-7 Nights" : "8+ Nights";
+      durationMap.set(label, (durationMap.get(label) || 0) + 1);
+    });
+  
+  const durationData = ["1 Night", "2-3 Nights", "4-7 Nights", "8+ Nights"].map(label => ({
+    name: label,
+    count: durationMap.get(label) || 0
+  })).filter(d => d.count > 0);
+
   const handlePrint = () => window.print();
 
   const tabs = [
@@ -275,41 +330,59 @@ export function Reports() {
         >
           {activeTab === "revenue" && (
             <div>
-              <h3
-                className="font-semibold mb-6"
-                style={{
-                  fontFamily: "Times New Roman, serif",
-                  color: DARKGOLD,
-                }}
-              >
-                Hotel-wise Revenue Breakdown
-              </h3>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={revenueData}>
-                  <XAxis
-                    dataKey="hotel"
-                    tick={{ fill: "#6B7280", fontSize: 12 }}
-                  />
-                  <YAxis
-                    tick={{ fill: "#6B7280", fontSize: 11 }}
-                    tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}K`}
-                  />
-                  <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                  <Bar
-                    dataKey="Room Revenue"
-                    fill="#C6A75E"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  {!isPMSApp && (
-                    <Bar
-                      dataKey="Restaurant"
-                      fill="#16a34a"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  )}
-                </BarChart>
-              </ResponsiveContainer>
-              <div className="mt-6 overflow-x-auto">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div 
+                  className="rounded-2xl p-6"
+                  style={{ border: "1px solid #E5E1DA", background: "#F9F8F6" }}
+                >
+                  <h3 className="font-semibold mb-6 text-sm" style={{ color: DARKGOLD }}>Revenue Trend (Last 15 Days)</h3>
+                  <ResponsiveContainer width="100%" height={250}>
+                    <AreaChart data={trendData}>
+                      <defs>
+                        <linearGradient id="colorRoom" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={GOLD} stopOpacity={0.1}/>
+                          <stop offset="95%" stopColor={GOLD} stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E1DA" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `₹${v}`} />
+                      <Tooltip />
+                      <Area type="monotone" dataKey="Room" stroke={GOLD} fillOpacity={1} fill="url(#colorRoom)" />
+                      {!isPMSApp && <Area type="monotone" dataKey="Rest" stroke="#16a34a" fill="#16a34a" fillOpacity={0.05} />}
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div 
+                  className="rounded-2xl p-6"
+                  style={{ border: "1px solid #E5E1DA", background: "#F9F8F6" }}
+                >
+                  <h3 className="font-semibold mb-6 text-sm" style={{ color: DARKGOLD }}>Revenue Mix</h3>
+                  <ResponsiveContainer width="100%" height={250}>
+                    <PieChart>
+                      <Pie
+                        data={revenueMixData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                      >
+                        {revenueMixData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v: number) => formatCurrency(v)} />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="mt-8 overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr style={{ background: "#FFFFFF" }}>
@@ -389,35 +462,38 @@ export function Reports() {
 
           {activeTab === "occupancy" && (
             <div>
-              <h3
-                className="font-semibold mb-6"
-                style={{
-                  fontFamily: "Times New Roman, serif",
-                  color: DARKGOLD,
-                }}
-              >
-                Occupancy Rates
-              </h3>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={occupancyData}>
-                  <XAxis
-                    dataKey="hotel"
-                    tick={{ fill: "#6B7280", fontSize: 12 }}
-                  />
-                  <YAxis
-                    tick={{ fill: "#6B7280", fontSize: 11 }}
-                    tickFormatter={(v) => `${v}%`}
-                    domain={[0, 100]}
-                  />
-                  <Tooltip formatter={(v: number) => `${v}%`} />
-                  <Bar
-                    dataKey="Occupancy"
-                    fill="#C6A75E"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-              <div className="mt-4 grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="font-semibold mb-6 text-sm" style={{ color: DARKGOLD }}>Occupancy Trend</h3>
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={occupancyData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E1DA" vertical={false} />
+                      <XAxis dataKey="hotel" tick={{ fontSize: 11 }} />
+                      <YAxis tickFormatter={(v) => `${v}%`} domain={[0, 100]} />
+                      <Tooltip />
+                      <Bar dataKey="Occupancy" fill={GOLD} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                
+                <div 
+                  className="rounded-2xl p-6"
+                  style={{ border: "1px solid #E5E1DA", background: "#F9F8F6" }}
+                >
+                  <h3 className="font-semibold mb-6 text-sm" style={{ color: DARKGOLD }}>Stay Duration Distribution</h3>
+                  <ResponsiveContainer width="100%" height={200}>
+                    <BarChart data={durationData} layout="vertical">
+                      <XAxis type="number" hide />
+                      <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 10 }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill={DARKGOLD} radius={[0, 4, 4, 0]} barSize={20} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                  <p className="text-[10px] text-gray-500 mt-2 italic text-center">Breakdown of bookings by number of nights</p>
+                </div>
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
                 {occupancyData.map((d) => (
                   <div
                     key={d.hotel}

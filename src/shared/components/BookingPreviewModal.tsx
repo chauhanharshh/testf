@@ -35,7 +35,7 @@ export function BookingPreviewModal({
     const [booking, setBooking] = useState(initialBooking);
     const [isEditingTimes, setIsEditingTimes] = useState(false);
     const [editedCinTime, setEditedCinTime] = useState(booking.checkInTime || "12:00");
-    const [editedCoutTime, setEditedCoutTime] = useState(booking.checkOutTime || "11:00");
+    const [editedCoutTime, setEditedCoutTime] = useState(booking.checkOutTime || "12:00");
 
     const nights = calculateStayDays(
         booking.checkInDate,
@@ -341,7 +341,7 @@ export function BookingPreviewModal({
                                             onClick={() => {
                                                 setIsEditingTimes(false);
                                                 setEditedCinTime(booking.checkInTime || "12:00");
-                                                setEditedCoutTime(booking.checkOutTime || "11:00");
+                                                setEditedCoutTime(booking.checkOutTime || "12:00");
                                             }}
                                             className="px-3 py-1 bg-gray-100 text-gray-600 rounded text-xs font-medium hover:bg-gray-200 transition-colors"
                                         >
@@ -456,7 +456,7 @@ export function BookingPreviewModal({
                                 <span className="font-semibold">1. Booking Confirmation:</span> All room bookings are subject to availability. A booking is considered confirmed only after receiving a confirmation from the hotel and/or after advance payment (if applicable).
                             </p>
                             <p>
-                                <span className="font-semibold">2. Check-In and Check-Out Policy:</span> Standard Check-In Time: 12:00 PM. Standard Check-Out Time: 11:00 AM. Early check-in and late check-out are subject to availability and may incur additional charges.
+                                <span className="font-semibold">2. Check-In and Check-Out Policy:</span> Standard Check-In Time: 12:00 PM. Standard Check-Out Time: 12:00 PM. Early check-in and late check-out are subject to availability and may incur additional charges.
                             </p>
                             <p>
                                 <span className="font-semibold">3. Valid ID Requirement:</span> All guests must present a valid government-issued photo ID at the time of check-in. Accepted IDs include Aadhaar Card, Passport, Driving License, and Voter ID. The hotel reserves the right to refuse check-in if valid identification is not provided.

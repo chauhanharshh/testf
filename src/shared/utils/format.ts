@@ -3,7 +3,8 @@ export function formatCurrency(amount: number | string): string {
     return new Intl.NumberFormat('en-IN', {
         style: 'currency',
         currency: 'INR',
-        maximumFractionDigits: 0,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
     }).format(num || 0);
 }
 
@@ -118,7 +119,7 @@ export function formatCheckOutDateTime(
         booking?.checkOutTime,
         reservation?.checkOutTime,
         fallbackTime,
-        "11:00"
+        "12:00"
     );
     
     const referenceDate =
@@ -164,7 +165,7 @@ function isAfterNoon(value: Date): boolean {
 export function calculateRoomDays(
     checkInTime: string | Date,
     checkOutTime: string | Date,
-    standardCheckOut: string = "11:00"
+    standardCheckOut: string = "12:00"
 ): number {
     const ci = toDateWithNoonDefault(checkInTime);
     const co = toDateWithNoonDefault(checkOutTime);
@@ -187,7 +188,7 @@ export function calculateRoomDays(
         days += 1;
     }
 
-    // 3. Late Check-Out Rule: After standard time (default 11:00 AM)
+    // 3. Late Check-Out Rule: After standard time (default 12:00 PM)
     const [stdH, stdM] = standardCheckOut.split(':').map(Number);
     const coHours = co.getHours();
     const coMinutes = co.getMinutes();

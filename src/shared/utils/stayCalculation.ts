@@ -23,10 +23,10 @@ export const calculateStayDays = (
     nights += 1;
   }
 
-  // Rule 2: Late Check-out (> 11:00 AM) => +1 day
-  const coTime = checkOutTime || "11:00";
+  // Rule 2: Late Check-out (> 12:00 PM) => +1 day
+  const coTime = checkOutTime || "12:00";
   const [coH, coM] = String(coTime).split(":").map(Number);
-  if (coH > 11 || (coH === 11 && coM > 0)) {
+  if (coH > 12 || (coH === 12 && coM > 0)) {
     nights += 1;
   }
 
@@ -41,6 +41,6 @@ export const isLateCheckout = (checkOutTime: string): boolean => {
     .map((value) => Number(value));
   const hours = Number.isFinite(h) ? h : 0;
   const minutes = Number.isFinite(m) ? m : 0;
-  // Rule: Late if after 11:00 AM
-  return hours > 11 || (hours === 11 && minutes > 0);
+  // Rule: Late if after 12:00 PM
+  return hours > 12 || (hours === 12 && minutes > 0);
 };

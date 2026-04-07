@@ -30,7 +30,7 @@ export function RestaurantRoomSelector() {
     const [destRooms, setDestRooms] = useState<any[]>([]);
     const [destTables, setDestTables] = useState<any[]>([]);
     const [isShifting, setIsShifting] = useState(false);
-    
+
     // Polling and Status State
     const [roomStatuses, setRoomStatuses] = useState<Record<string, 'FREE' | 'ACTIVE_KOT' | 'BILLED'>>({});
     const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -114,7 +114,7 @@ export function RestaurantRoomSelector() {
     const isPosBossMode = currentUserHotel?.posBossMode === true;
     const adminHasPosBossMode = visibleHotels.some(h => h.posBossMode === true);
     const isBossAdmin = (isH4U && (bossModeViewEnabled || !adminHasPosBossMode)) || (user?.role === "admin" || isPosBossMode || isRestaurantAdmin);
-    
+
     // Fallback for UI labels to avoid "Unknown Hotel" for admins
     const displayBossMode = isBossAdmin || isH4U;
 
@@ -126,7 +126,7 @@ export function RestaurantRoomSelector() {
         try {
             const fetchHotelId = currentHotelId || 'all';
             const adminId = user?.hotel?.adminId || (user as any)?.adminId || user?.id;
-            
+
             // Skip if in 'all' mode but no adminId found yet
             if (fetchHotelId === 'all' && !adminId) return;
 
@@ -352,11 +352,11 @@ export function RestaurantRoomSelector() {
         const fetchDestOptions = async () => {
             try {
                 const [roomsRes, tablesRes] = await Promise.all([
-                    api.get('/restaurant/rooms', { 
-                        params: { hotelId: destHotelId } 
+                    api.get('/restaurant/rooms', {
+                        params: { hotelId: destHotelId }
                     }),
-                    api.get('/restaurant/tables', { 
-                        params: { hotelId: destHotelId } 
+                    api.get('/restaurant/tables', {
+                        params: { hotelId: destHotelId }
                     })
                 ]);
                 setDestRooms(roomsRes.data?.data || []);
@@ -446,10 +446,10 @@ export function RestaurantRoomSelector() {
             const tableNumber = String(item.tableId || item.roomNumber || "").trim();
             const tableHotelId = String(item.hotelId || selectedHotelIdForFilter || "");
             const cleanedKey = getTableCleanKey(tableHotelId, tableNumber);
-            
+
             // CRITICAL FIX: Explicitly check cleaned status first to return FREE (Blue)
             const isMarkedCleaned = cleanedTableKeys.includes(cleanedKey);
-            
+
             if (isMarkedCleaned) return 'FREE';
             if (hasOpenKOT) return 'ACTIVE_KOT';
             if (hasConvertedKOT) return 'BILLED';
@@ -731,7 +731,7 @@ export function RestaurantRoomSelector() {
                                 <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                                 Refresh
                             </button>
-                            
+
                             {(isH4U || isBossAdmin || systemSettings?.enableRestaurantMultiHotel) && availableHotels.length > 0 && (
                                 <div className="relative group">
                                     <select
@@ -778,12 +778,12 @@ export function RestaurantRoomSelector() {
                                                             hotelId: hotelGroup.hotelId,
                                                         };
                                                         const cardStatus = getCardStatus(table);
-                                                        const styles = cardStatus === 'ACTIVE_KOT' 
-                                                            ? { bg: '#EF4444', text: '#ffffff' } 
-                                                            : cardStatus === 'BILLED' 
-                                                            ? { bg: '#F59E0B', text: '#ffffff' } 
-                                                            : { bg: '#3B82F6', text: '#ffffff' };
- 
+                                                        const styles = cardStatus === 'ACTIVE_KOT'
+                                                            ? { bg: '#EF4444', text: '#ffffff' }
+                                                            : cardStatus === 'BILLED'
+                                                                ? { bg: '#F59E0B', text: '#ffffff' }
+                                                                : { bg: '#3B82F6', text: '#ffffff' };
+
                                                         return (
                                                             <button
                                                                 key={table.id}
@@ -819,12 +819,12 @@ export function RestaurantRoomSelector() {
                                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6">
                                                 {group.rooms.map((room: any) => {
                                                     const cardStatus = getCardStatus(room);
-                                                    const styles = cardStatus === 'ACTIVE_KOT' 
-                                                        ? { bg: '#EF4444', text: '#ffffff' } 
-                                                        : cardStatus === 'BILLED' 
-                                                        ? { bg: '#F59E0B', text: '#ffffff' } 
-                                                        : { bg: '#3B82F6', text: '#ffffff' };
- 
+                                                    const styles = cardStatus === 'ACTIVE_KOT'
+                                                        ? { bg: '#EF4444', text: '#ffffff' }
+                                                        : cardStatus === 'BILLED'
+                                                            ? { bg: '#F59E0B', text: '#ffffff' }
+                                                            : { bg: '#3B82F6', text: '#ffffff' };
+
                                                     return (
                                                         <button
                                                             key={room.id}
@@ -935,7 +935,7 @@ export function RestaurantRoomSelector() {
                                 </div>
                                 <h3 className="text-xl font-bold text-slate-900">Shift KOT</h3>
                             </div>
-                            <button 
+                            <button
                                 onClick={() => setShowShiftModal(false)}
                                 className="p-2 hover:bg-slate-100 rounded-full transition-colors"
                             >
@@ -950,8 +950,8 @@ export function RestaurantRoomSelector() {
                                     From (Source)
                                 </label>
                                 <div className="px-4 py-3 bg-slate-100 rounded-xl border border-slate-200 text-slate-600 font-medium">
-                                    {shiftSource.type === 'room' 
-                                        ? `Room ${shiftSource.item.roomNumber}` 
+                                    {shiftSource.type === 'room'
+                                        ? `Room ${shiftSource.item.roomNumber}`
                                         : `Table ${shiftSource.item.roomNumber}`}
                                 </div>
                             </div>
@@ -1010,9 +1010,9 @@ export function RestaurantRoomSelector() {
                                     className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
                                 >
                                     <option value="">-- Select {destType === 'room' ? 'Room' : 'Table'} --</option>
-                                    {destType === 'room' 
+                                    {destType === 'room'
                                         ? destRooms
-                                            .filter(r => r.id !== shiftSource.item.id) 
+                                            .filter(r => r.id !== shiftSource.item.id)
                                             .map(room => (
                                                 <option key={room.id} value={room.id}>
                                                     Room {room.roomNumber} {room.bookings?.[0]?.guest?.name ? ` — ${room.bookings[0].guest.name}` : ''}
