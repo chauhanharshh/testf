@@ -1,3 +1,4 @@
+import { nightsBetween, todayIST } from "../utils/dateIST";
 import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router";
 import { usePMS } from "../contexts/PMSContext";
@@ -29,7 +30,7 @@ import {
    Briefcase
 } from "lucide-react";
 import { calculateRoomTax } from "../utils/tax";
-import { calculateRoomDays } from "../utils/format";
+import { } from "../utils/format";
 import { toast } from "sonner";
 
 const GroupBox = ({ title, children, className = "" }: { title: string, children: React.ReactNode, className?: string }) => (
@@ -133,7 +134,7 @@ export function BillSettlement() {
 
    const calculateDays = (checkIn: string, checkOut: string, checkInTime?: string, checkOutTime?: string) => {
       if (!checkIn || !checkOut) return 1;
-      return calculateRoomDays(
+      return nightsBetween(
          `${checkIn}T${checkInTime || "14:00"}`,
          `${checkOut}T${checkOutTime || "12:00"}`,
       );
@@ -165,7 +166,7 @@ export function BillSettlement() {
             quantity: 1,
             category: newCharge.category, 
             hotelId: currentHotelId,
-            date: new Date().toISOString().split('T')[0]
+            date: todayIST()
          });
          setNewCharge({ description: "", amount: 0, category: "extra" });
          toast.success("Charge added successfully");

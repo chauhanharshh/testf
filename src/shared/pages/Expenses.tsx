@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { todayIST } from "../utils/dateIST";
+import { useState, useEffect } from "react";
 import { exportToCSV, formatDateForCSV } from '../utils/tableExport';
 import { printReport, PrintConfig } from "../utils/printReport";
 import { AppLayout } from "../layouts/AppLayout";
@@ -14,8 +15,11 @@ import {
   X,
   Save,
   AlertCircle,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
+import { checkDayStatus } from "../services/api";
+import { PAYMENT_METHODS } from "../utils/paymentMethods";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -28,7 +32,6 @@ const CATEGORIES: Expense["category"][] = [
   "Supplies",
   "Other",
 ];
-const PAYMENT_METHODS = ["cash", "bank", "card", "upi"];
 
 const categoryColors: Record<string, { bg: string; text: string }> = {
   Utilities: { bg: "#dbeafe", text: "#1e40af" },
@@ -44,9 +47,9 @@ const emptyForm = (businessDay?: string | null): Omit<Expense, "id"> => ({
   category: "Utilities",
   description: "",
   amount: "" as any,
-  expenseDate: businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0],
+  expenseDate: businessDay ? businessDay.split("T")[0] : todayIST(),
   payee: "",
-  paymentMethod: "cash",
+  paymentMethod: "CASH",
 });
 
 export function Expenses() {
@@ -62,6 +65,18 @@ export function Expenses() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm(businessDay));
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [isDateClosed, setIsDateClosed] = useState(false);
+
+  // Check if form date is closed
+  useEffect(() => {
+    const checkFormDate = async () => {
+      const hotelId = form.hotelId || (isAdmin ? hotels[0]?.id : user?.hotelId);
+      if (!hotelId || !form.expenseDate) return;
+      const closed = await checkDayStatus(hotelId, form.expenseDate);
+      setIsDateClosed(closed);
+    };
+    checkFormDate();
+  }, [form.expenseDate, form.hotelId, isAdmin, hotels, user?.hotelId]);
 
   const filtered = expenses.filter((e) => {
     const matchHotel = hotelFilter === "all" || e.hotelId === hotelFilter;
@@ -89,6 +104,10 @@ export function Expenses() {
   };
 
   const handleSave = () => {
+    if (isDateClosed) {
+      toast.error("Cannot save expense for a closed business day");
+      return;
+    }
     if (!form.description || !form.amount || !form.hotelId) {
       toast.error("Please fill all required fields");
       return;
@@ -298,7 +317,7 @@ export function Expenses() {
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginBottom: '12px', marginTop: '8px' }}>
             <button
               onClick={() => {
-                const csvData = expenses.map(exp => ({
+                const csvData = filtered.map(exp => ({
                   'Date': formatDateForCSV(exp.expenseDate),
                   'Description': exp.description,
                   'Category': exp.category,
@@ -341,7 +360,7 @@ export function Expenses() {
                 cursor: 'pointer',
               }}
             >
-              🖨️ Print {/* Updated: uses printReport utility for proper landscape print */}
+              🖨️ Print
             </button>
           </div>
           <div className="overflow-x-auto">
@@ -380,12 +399,7 @@ export function Expenses() {
                       style={{
                         borderBottom: "1px solid rgba(184,134,11,0.07)",
                       }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = "#FFFFFF")
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = "white")
-                      }
+                      className="hover:bg-slate-50 transition-colors"
                     >
                       <td className="px-4 py-3 text-sm">
                         {formatDate(exp.expenseDate)}
@@ -398,7 +412,7 @@ export function Expenses() {
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className="px-2 py-0.5 rounded-full text-xs font-medium"
+                           className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
                           style={{ background: bg, color: text }}
                         >
                           {exp.category}
@@ -426,29 +440,15 @@ export function Expenses() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => openEdit(exp)}
-                            className="p-1.5 rounded-lg"
+                            className="p-1.5 rounded-lg hover:bg-slate-100"
                             style={{ color: GOLD }}
-                            onMouseEnter={(e) =>
-                            (e.currentTarget.style.background =
-                              "rgba(221, 215, 204,0.1)")
-                            }
-                            onMouseLeave={(e) =>
-                              (e.currentTarget.style.background = "transparent")
-                            }
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
                           {isAdmin && (
                             <button
                               onClick={() => setDeleteConfirm(exp.id)}
-                              className="p-1.5 rounded-lg text-red-400"
-                              onMouseEnter={(e) =>
-                                (e.currentTarget.style.background = "#fee2e2")
-                              }
-                              onMouseLeave={(e) =>
-                              (e.currentTarget.style.background =
-                                "transparent")
-                              }
+                              className="p-1.5 rounded-lg text-red-400 hover:bg-red-50"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -477,11 +477,11 @@ export function Expenses() {
         {/* Form Modal */}
         {showForm && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ background: "rgba(0,0,0,0.5)" }}
           >
             <div
-              className="w-full max-w-lg rounded-2xl"
+              className="w-full max-w-lg rounded-2xl overflow-hidden"
               style={{ background: "white" }}
             >
               <div
@@ -491,14 +491,18 @@ export function Expenses() {
                   background: "#FFFFFF",
                 }}
               >
-                <h2
-                  style={{
-                    fontFamily: "Times New Roman, serif",
-                    color: DARKGOLD,
-                  }}
-                >
-                  {editingId ? "Edit Expense" : "Add Expense"}
-                </h2>
+                <div className="flex items-center gap-2">
+                   {isDateClosed && <Lock className="w-4 h-4 text-red-500" />}
+                   <h2
+                    className="font-bold"
+                    style={{
+                      fontFamily: "Times New Roman, serif",
+                      color: DARKGOLD,
+                    }}
+                  >
+                    {editingId ? "Edit Expense" : "Add Expense"}
+                  </h2>
+                </div>
                 <button
                   onClick={() => setShowForm(false)}
                   className="text-gray-500 hover:text-red-500"
@@ -506,7 +510,15 @@ export function Expenses() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="p-6 grid grid-cols-2 gap-4">
+
+              {isDateClosed && (
+                <div className="px-6 py-3 bg-red-50 border-b border-red-100 flex items-center gap-3 text-red-700">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <p className="text-xs font-bold uppercase">This business day is CLOSED. Modifications are disabled.</p>
+                </div>
+              )}
+
+              <div className={`p-6 grid grid-cols-2 gap-4 ${isDateClosed ? 'opacity-60 pointer-events-none' : ''}`}>
                 {isAdmin && (
                   <div className="col-span-2">
                     <label
@@ -633,45 +645,37 @@ export function Expenses() {
                   >
                     Payment Method
                   </label>
-                  <div className="flex gap-2">
-                    {PAYMENT_METHODS.map((m) => (
-                      <button
-                        key={m}
-                        onClick={() =>
-                          setForm((f) => ({
-                            ...f,
-                            paymentMethod: m as Expense["paymentMethod"],
-                          }))
-                        }
-                        className="flex-1 py-2 rounded-lg text-sm font-medium capitalize transition-all"
-                        style={{
-                          background:
-                            form.paymentMethod === m
-                              ? "linear-gradient(135deg, #C6A75E, #A8832D)"
-                              : "white",
-                          border: "2px solid #E5E1DA",
-                          color: form.paymentMethod === m ? "white" : DARKGOLD,
-                        }}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="col-span-2 flex justify-end gap-3 mt-2">
-                  <button
-                    onClick={() => setShowForm(false)}
-                    className="px-4 py-2 rounded-lg text-sm"
-                    style={{
-                      border: "1px solid #E5E1DA",
-                      color: DARKGOLD,
-                    }}
+                  <select
+                    className="w-full px-3 py-2.5 rounded-lg outline-none font-bold"
+                    style={{ border: "2px solid #E5E1DA" }}
+                    value={form.paymentMethod}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        paymentMethod: e.target.value as any,
+                      }))
+                    }
                   >
-                    Cancel
-                  </button>
+                    {PAYMENT_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              
+              <div className="px-6 py-4 flex justify-end gap-3 bg-slate-50 border-t border-gray-100">
+                <button
+                  onClick={() => setShowForm(false)}
+                  className="px-6 py-2 rounded-lg text-sm font-bold text-gray-500 hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+                {!isDateClosed && (
                   <button
                     onClick={handleSave}
-                    className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white"
+                    className="flex items-center gap-2 px-8 py-2 rounded-lg text-sm font-bold text-white shadow-lg shadow-yellow-200/50"
                     style={{
                       background: "linear-gradient(135deg, #C6A75E, #A8832D)",
                     }}
@@ -679,7 +683,7 @@ export function Expenses() {
                     <Save className="w-4 h-4" />{" "}
                     {editingId ? "Save Changes" : "Add Expense"}
                   </button>
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -688,25 +692,20 @@ export function Expenses() {
         {/* Delete Confirm */}
         {deleteConfirm && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ background: "rgba(0,0,0,0.5)" }}
           >
             <div
-              className="w-80 rounded-2xl p-6 text-center"
+              className="w-full max-w-sm rounded-2xl p-8 text-center"
               style={{ background: "white" }}
             >
-              <AlertCircle className="w-12 h-12 mx-auto mb-3 text-red-500" />
-              <p className="font-semibold mb-4" style={{ color: "#1F2937" }}>
-                Delete this expense?
-              </p>
-              <div className="flex gap-3">
+              <AlertCircle className="w-16 h-16 mx-auto mb-4 text-red-500" />
+              <h3 className="text-xl font-bold mb-2">Delete Expense?</h3>
+              <p className="text-gray-500 text-sm mb-6"> This action cannot be undone and will affect your financial reports.</p>
+              <div className="flex gap-4">
                 <button
                   onClick={() => setDeleteConfirm(null)}
-                  className="flex-1 py-2 rounded-lg text-sm"
-                  style={{
-                    border: "1px solid #E5E1DA",
-                    color: DARKGOLD,
-                  }}
+                  className="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
                 >
                   Cancel
                 </button>
@@ -715,7 +714,7 @@ export function Expenses() {
                     deleteExpense(deleteConfirm);
                     setDeleteConfirm(null);
                   }}
-                  className="flex-1 py-2 rounded-lg text-sm font-medium text-white bg-red-500"
+                  className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 shadow-lg shadow-red-200 transition-colors"
                 >
                   Delete
                 </button>

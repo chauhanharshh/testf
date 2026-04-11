@@ -1,3 +1,4 @@
+import { nightsBetween, todayIST } from "../utils/dateIST";
 import { useEffect, useState } from "react";
 import { exportToCSV, printTable, formatDateForCSV } from '../utils/tableExport';
 import { AppLayout } from "../layouts/AppLayout";
@@ -6,7 +7,7 @@ import { usePMS } from "../contexts/PMSContext";
 import { Bill, BillItem } from "../contexts/PMSContext";
 import { formatCurrency as utilFormatCurrency, formatDate as utilFormatDate } from "../utils/format";
 import { calculateRoomTax } from "../utils/tax";
-import { calculateStayDays, isLateCheckout as isLateCheckoutByTime } from "../utils/stayCalculation";
+import { isLateCheckout as isLateCheckoutByTime } from "../utils/stayCalculation";
 import {
   FileText,
   Search,
@@ -47,12 +48,7 @@ function EditBillModal({
   const otherSubtotal = items.filter(i => i.type !== "room").reduce((s, i) => s + i.amount, 0);
 
   const nights = b?.booking?.checkInDate && b?.booking?.checkOutDate
-    ? calculateStayDays(
-      b.booking.checkInDate,
-      b.booking?.checkInTime,
-      b.booking.checkOutDate,
-      b.booking?.checkOutTime,
-    )
+    ? nightsBetween(`${b.booking.checkInDate}T${b.booking?.checkInTime}`, `${b.booking.checkOutDate}T${b.booking?.checkOutTime}`)
     : 1;
   const isLateCheckout = () => {
     return isLateCheckoutByTime(String(b?.booking?.checkOutTime || ""));
@@ -99,7 +95,7 @@ function EditBillModal({
       discount,
       taxAmount,
       totalAmount: total,
-      updatedAt: businessDay || new Date().toISOString().split("T")[0],
+      updatedAt: businessDay || todayIST(),
     } as any);
     onClose();
   };
@@ -342,7 +338,7 @@ function EditBillModal({
               className="text-xs italic"
               style={{ color: "#555", borderTop: "1px solid #ccc", paddingTop: "6px" }}
             >
-              * Late Check-Out Charge Applied: Guest checked out at {b.booking.checkOutTime} (after 12:00 PM noon). Extra day charge has been added as per hotel policy.
+              * Late Check-Out Charge Applied: Guest checked out at {b.booking.checkOutTime} (after 11:00 AM). Extra day charge has been added as per hotel policy.
             </p>
           )}
 

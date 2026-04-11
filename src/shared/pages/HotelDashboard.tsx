@@ -1,9 +1,10 @@
+import { nightsBetween, todayIST } from "../utils/dateIST";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Room, Booking } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency } from "../utils/format";
+import { formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency } from "../utils/format";
 import { calculateRoomTax } from "../utils/tax";
 import { resolveBrandName, resolveLogoUrl, handleLogoImageError } from "../utils/branding";
 import {
@@ -92,7 +93,7 @@ const SC = {
 };
 
 function daysBetween(a: string, b: string) {
-  return calculateRoomDays(a, b);
+  return nightsBetween(a, b);
 }
 
 // ── ROOM DETAIL PANEL ─────────────────────────────────────────
@@ -150,7 +151,7 @@ function RoomDetailPanel({
   const balance = grandTotal - advance;
 
   const nights = booking
-    ? calculateRoomDays(
+    ? nightsBetween(
       `${booking.checkInDate}T${booking.checkInTime || "12:00"}`,
       `${booking.checkOutDate}T${booking.checkOutTime || "12:00"}`,
     )
@@ -530,7 +531,7 @@ function CheckOutModal({
       o.status === "billed",
   );
 
-  const nights = calculateRoomDays(
+  const nights = nightsBetween(
     `${booking.checkInDate}T${booking.checkInTime || "12:00"}`,
     `${booking.checkOutDate}T${booking.checkOutTime || "12:00"}`,
   );
@@ -819,7 +820,7 @@ function RoomCard({
           : cfg.bg;
   const cardBorder = cardBg;
   const nights = booking
-    ? calculateRoomDays(
+    ? nightsBetween(
       `${booking.checkInDate}T${booking.checkInTime || "12:00"}`,
       `${booking.checkOutDate}T${booking.checkOutTime || "12:00"}`,
     )
@@ -966,7 +967,7 @@ export function HotelDashboard() {
     const vacant = hotelRooms.filter((r) => r.status === "vacant").length;
     
     // Today's stats from bookings
-    const today = businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0];
+    const today = businessDay ? businessDay.split("T")[0] : todayIST();
     const checkIns = hotelBookings.filter(b => b.checkInDate === today && b.status !== "cancelled").length;
     const checkOuts = hotelBookings.filter(b => b.checkOutDate === today && b.status !== "cancelled").length;
     const arrivals = hotelBookings.filter(b => b.checkInDate === today && b.status === "confirmed").length;
@@ -978,7 +979,7 @@ export function HotelDashboard() {
     () =>
       hotelRooms.filter((r) => {
         if (filterStatus !== "all" && r.status !== filterStatus) return false;
-        if (filterFloor !== "all" && r.floor !== filterFloor) return false;
+        if (filterFloor !== "all" && String(r.floor) !== filterFloor) return false;
         if (filterType !== "all" && (r.roomType?.name || "Standard") !== filterType) return false;
         if (
           roomSearch &&

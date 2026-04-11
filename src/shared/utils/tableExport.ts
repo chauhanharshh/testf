@@ -1,3 +1,4 @@
+import { todayIST } from "./dateIST";
 // src/app/utils/tableExport.ts
 
 import * as XLSX from 'xlsx';
@@ -46,7 +47,7 @@ export const exportToExcel = (data: any[], fileName: string) => {
   XLSX.utils.book_append_sheet(wb, ws, 'Report');
 
   // Generate and download the .xlsx file
-  const dateSuffix = new Date().toISOString().split('T')[0];
+  const dateSuffix = todayIST();
   XLSX.writeFile(wb, `${fileName}-${dateSuffix}.xlsx`);
 };
 

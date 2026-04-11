@@ -21,9 +21,16 @@ export function formatDate(date: string | Date): string {
 export function formatDateTime(date: string | Date | null | undefined): string {
     if (!date) return '-';
     let d: Date;
-    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        // Force local noon for consistency if only date provided
-        d = new Date(`${date}T12:00:00`);
+    if (typeof date === 'string') {
+        const raw = date.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            d = new Date(`${raw}T11:00:00`);
+        } else if (/^\d{4}-\d{2}-\d{2}(T00:00:00| 00:00:00)/.test(raw)) {
+            // Normalize zeroed timestamps to prevent UTC -> IST drift (05:30 AM bug)
+            d = new Date(`${raw.substring(0, 10)}T11:00:00`);
+        } else {
+            d = new Date(date);
+        }
     } else {
         d = new Date(date);
     }
@@ -55,16 +62,17 @@ function parseCheckInDateTime(rawValue: string, fallbackDate?: string): Date | n
     if (!rawValue) return null;
 
     const normalized = rawValue.trim();
+    const datePart = fallbackDate ? String(fallbackDate).substring(0, 10) : null;
     const timeOnlyPattern = /^\d{1,2}:\d{2}(:\d{2})?$/;
     const hasAmPm = /\b(am|pm)\b/i.test(normalized);
 
-    if (timeOnlyPattern.test(normalized) && fallbackDate) {
-        const isoCandidate = new Date(`${fallbackDate}T${normalized}`);
+    if (timeOnlyPattern.test(normalized) && datePart) {
+        const isoCandidate = new Date(`${datePart}T${normalized}`);
         return Number.isNaN(isoCandidate.getTime()) ? null : isoCandidate;
     }
 
-    if (hasAmPm && fallbackDate) {
-        const candidate = new Date(`${fallbackDate} ${normalized}`);
+    if (hasAmPm && datePart) {
+        const candidate = new Date(`${datePart} ${normalized}`);
         return Number.isNaN(candidate.getTime()) ? null : candidate;
     }
 
@@ -100,10 +108,7 @@ export function formatActualCheckInDateTime(
     }
 
     if (referenceDate) {
-        const date = new Date(referenceDate);
-        if (!Number.isNaN(date.getTime())) {
-            return date.toLocaleDateString('en-IN');
-        }
+        return formatDateTime(referenceDate);
     }
 
     return '-';
@@ -119,7 +124,7 @@ export function formatCheckOutDateTime(
         booking?.checkOutTime,
         reservation?.checkOutTime,
         fallbackTime,
-        "12:00"
+        "11:00"
     );
     
     const referenceDate =
@@ -136,7 +141,7 @@ export function formatCheckOutDateTime(
         // Fallback to just the date if time parsing fails
         const date = new Date(referenceDate);
         if (!Number.isNaN(date.getTime())) {
-            return formatDateTime(datePart); // This will trigger the noon default in formatDateTime
+            return formatDateTime(datePart); // This will trigger the 11:00 default in formatDateTime
         }
     }
 
@@ -148,62 +153,12 @@ export function toDateWithNoonDefault(input: string | Date): Date {
 
     const raw = String(input || '').trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-        return new Date(`${raw}T12:00:00`);
+        return new Date(`${raw}T11:00:00`);
     }
 
     return new Date(raw);
 }
 
-function isAfterNoon(value: Date): boolean {
-    const hours = value.getHours();
-    const minutes = value.getMinutes();
-    const seconds = value.getSeconds();
-    const millis = value.getMilliseconds();
-    return hours > 12 || (hours === 12 && (minutes > 0 || seconds > 0 || millis > 0));
-}
-
-export function calculateRoomDays(
-    checkInTime: string | Date,
-    checkOutTime: string | Date,
-    standardCheckOut: string = "12:00"
-): number {
-    const ci = toDateWithNoonDefault(checkInTime);
-    const co = toDateWithNoonDefault(checkOutTime);
-
-    if (Number.isNaN(ci.getTime()) || Number.isNaN(co.getTime())) {
-        return 1;
-    }
-
-    // 1. Calculate Base Nights (Date difference)
-    const ciDate = new Date(ci);
-    ciDate.setHours(0, 0, 0, 0);
-    const coDate = new Date(co);
-    coDate.setHours(0, 0, 0, 0);
-
-    let days = Math.floor((coDate.getTime() - ciDate.getTime()) / DAY_MS);
-
-    // 2. Early Check-In Rule: Before 9:00 AM
-    const ciHours = ci.getHours();
-    if (ciHours < 9) {
-        days += 1;
-    }
-
-    // 3. Late Check-Out Rule: After standard time (default 12:00 PM)
-    const [stdH, stdM] = standardCheckOut.split(':').map(Number);
-    const coHours = co.getHours();
-    const coMinutes = co.getMinutes();
-
-    if (coHours > stdH || (coHours === stdH && coMinutes > (stdM || 0))) {
-        days += 1;
-    }
-
-    // 4. Minimum 1 Day
-    return Math.max(days, 1);
-}
-
-export function daysBetween(a: string | Date, b: string | Date): number {
-    return calculateRoomDays(a, b);
-}
 
 export function generateId(): string {
     return Math.random().toString(36).substr(2, 9);

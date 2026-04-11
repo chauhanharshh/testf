@@ -1,8 +1,9 @@
+import { nightsBetween } from "../utils/dateIST";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCheckOutDateTime } from "../utils/format";
+import { formatActualCheckInDateTime, formatCheckOutDateTime } from "../utils/format";
 import {
   ArrowLeft,
   Search,
@@ -45,7 +46,7 @@ export function CheckOut() {
 
   const calculateDays = (checkIn: string, checkOut: string, checkInTime?: string, checkOutTime?: string) => {
     if (!checkIn || !checkOut) return 1;
-    return calculateRoomDays(
+    return nightsBetween(
       `${checkIn}T${checkInTime || "14:00"}`,
       `${checkOut}T${checkOutTime || "12:00"}`,
     );

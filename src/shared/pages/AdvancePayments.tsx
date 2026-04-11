@@ -6,9 +6,13 @@ import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency, formatDate } from "../utils/format";
 import { AdvancePayment } from "../contexts/PMSContext";
-import { CreditCard, Plus, Edit3, X, Save, Printer } from "lucide-react";
+import { CreditCard, Plus, Edit3, X, Save, Printer, AlertCircle, Lock } from "lucide-react";
 import { NumericInput } from "../components/ui/NumericInput";
 import { printAdvanceVoucher } from "../utils/generateVoucher";
+import { todayIST } from "../utils/dateIST";
+import { checkDayStatus } from "../services/api";
+import { PAYMENT_METHODS } from "../utils/paymentMethods";
+import { toast } from "sonner";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -32,11 +36,23 @@ export function AdvancePayments() {
     hotelId: isAdmin ? "" : user?.hotelId || "",
     guestName: "",
     amount: 0,
-    paymentDate: businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0],
-    paymentMethod: "cash",
+    paymentDate: businessDay ? businessDay.split("T")[0] : todayIST(),
+    paymentMethod: "CASH",
     usedAmount: 0,
     status: "pending",
   });
+  const [isDateClosed, setIsDateClosed] = useState(false);
+
+  // Check if business day is closed
+  useEffect(() => {
+    const checkFormDate = async () => {
+      const hotelId = form.hotelId || (isAdmin ? hotels[0]?.id : user?.hotelId);
+      if (!hotelId || !form.paymentDate) return;
+      const closed = await checkDayStatus(hotelId, form.paymentDate);
+      setIsDateClosed(closed);
+    };
+    checkFormDate();
+  }, [form.paymentDate, form.hotelId, isAdmin, hotels, user?.hotelId]);
 
   const [searchParams] = useSearchParams();
   const paramBookingId = searchParams.get("bookingId");
@@ -50,6 +66,7 @@ export function AdvancePayments() {
           ...f,
           bookingId: booking.id,
           guestName: booking.guestName,
+          hotelId: booking.hotelId,
         }));
       }
     }
@@ -70,8 +87,8 @@ export function AdvancePayments() {
       hotelId: isAdmin ? "" : user?.hotelId || "",
       guestName: "",
       amount: 0,
-      paymentDate: businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0],
-      paymentMethod: "cash",
+      paymentDate: businessDay ? businessDay.split("T")[0] : todayIST(),
+      paymentMethod: "CASH",
       usedAmount: 0,
       status: "pending",
     });
@@ -86,7 +103,14 @@ export function AdvancePayments() {
   };
 
   const handleSave = async () => {
-    if (!form.guestName || Number(form.amount) <= 0) return;
+    if (isDateClosed) {
+      toast.error("Cannot save advance payment for a closed business day");
+      return;
+    }
+    if (!form.guestName || Number(form.amount) <= 0) {
+      toast.error("Please provide guest name and a valid amount");
+      return;
+    }
     if (editingId) {
       updateAdvance(editingId, form);
     } else {
@@ -286,12 +310,7 @@ export function AdvancePayments() {
                       style={{
                         borderBottom: "1px solid rgba(184,134,11,0.07)",
                       }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = "#FFFFFF")
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = "white")
-                      }
+                      className="hover:bg-slate-50 transition-colors"
                     >
                       <td
                         className="px-4 py-3 font-medium text-sm"
@@ -343,15 +362,8 @@ export function AdvancePayments() {
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => openEdit(adv)}
-                            className="p-1.5 rounded-lg"
+                            className="p-1.5 rounded-lg hover:bg-slate-100"
                             style={{ color: GOLD }}
-                            onMouseEnter={(e) =>
-                            (e.currentTarget.style.background =
-                              "rgba(221, 215, 204,0.1)")
-                            }
-                            onMouseLeave={(e) =>
-                              (e.currentTarget.style.background = "transparent")
-                            }
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
@@ -396,11 +408,11 @@ export function AdvancePayments() {
         {/* Form Modal */}
         {showForm && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ background: "rgba(0,0,0,0.5)" }}
           >
             <div
-              className="w-full max-w-md rounded-2xl"
+              className="w-full max-w-md rounded-2xl overflow-hidden shadow-2xl"
               style={{ background: "white" }}
             >
               <div
@@ -410,14 +422,18 @@ export function AdvancePayments() {
                   background: "#FFFFFF",
                 }}
               >
-                <h2
-                  style={{
-                    fontFamily: "Times New Roman, serif",
-                    color: DARKGOLD,
-                  }}
-                >
-                  {editingId ? "Edit Advance" : "Record Advance"}
-                </h2>
+                <div className="flex items-center gap-2">
+                  {isDateClosed && <Lock className="w-4 h-4 text-red-500" />}
+                  <h2
+                    className="font-bold"
+                    style={{
+                      fontFamily: "Times New Roman, serif",
+                      color: DARKGOLD,
+                    }}
+                  >
+                    {editingId ? "Edit Advance" : "Record Advance"}
+                  </h2>
+                </div>
                 <button
                   onClick={() => setShowForm(false)}
                   className="text-gray-500 hover:text-red-500"
@@ -425,14 +441,22 @@ export function AdvancePayments() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="p-6 space-y-4">
+
+              {isDateClosed && (
+                <div className="px-6 py-3 bg-red-50 border-b border-red-100 flex items-center gap-3 text-red-700">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <p className="text-xs font-bold uppercase">This business day is CLOSED. Modifications are disabled.</p>
+                </div>
+              )}
+
+              <div className={`p-6 space-y-4 ${isDateClosed ? 'opacity-60 pointer-events-none' : ''}`}>
                 {isAdmin && (
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
+                      className="block text-sm font-bold mb-1 uppercase tracking-tight"
                       style={{ color: DARKGOLD }}
                     >
-                      Hotel <span className="mandatory-star">*</span>
+                      Hotel <span className="text-red-500">*</span>
                     </label>
                     <select
                       className="w-full px-3 py-2.5 rounded-lg outline-none"
@@ -453,10 +477,10 @@ export function AdvancePayments() {
                 )}
                 <div>
                   <label
-                    className="block text-sm font-medium mb-1"
+                    className="block text-sm font-bold mb-1 uppercase tracking-tight"
                     style={{ color: DARKGOLD }}
                   >
-                    Guest Name <span className="mandatory-star">*</span>
+                    Guest Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     className="w-full px-3 py-2.5 rounded-lg outline-none"
@@ -469,7 +493,7 @@ export function AdvancePayments() {
                 </div>
                 <div>
                   <label
-                    className="block text-sm font-medium mb-1"
+                    className="block text-sm font-bold mb-1 uppercase tracking-tight"
                     style={{ color: DARKGOLD }}
                   >
                     Link to Booking (optional)
@@ -500,10 +524,10 @@ export function AdvancePayments() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
+                      className="block text-sm font-bold mb-1 uppercase tracking-tight"
                       style={{ color: DARKGOLD }}
                     >
-                      Amount (₹) <span className="mandatory-star">*</span>
+                      Amount (₹) <span className="text-red-500">*</span>
                     </label>
                     <NumericInput
                       className="w-full px-3 py-2.5 rounded-lg outline-none"
@@ -519,28 +543,34 @@ export function AdvancePayments() {
                   </div>
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
+                      className="block text-sm font-bold mb-1 uppercase tracking-tight"
                       style={{ color: DARKGOLD }}
                     >
-                      Used Amount (₹)
+                      Payment Method
                     </label>
-                    <NumericInput
-                      className="w-full px-3 py-2.5 rounded-lg outline-none"
+                    <select
+                      className="w-full px-3 py-2.5 rounded-lg outline-none font-bold"
                       style={{ border: "2px solid #E5E1DA" }}
-                      value={form.usedAmount}
-                      onChange={(val) =>
+                      value={form.paymentMethod}
+                      onChange={(e) =>
                         setForm((f) => ({
                           ...f,
-                          usedAmount: val,
+                          paymentMethod: e.target.value as any,
                         }))
                       }
-                    />
+                    >
+                      {PAYMENT_METHODS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
+                      className="block text-sm font-bold mb-1 uppercase tracking-tight"
                       style={{ color: DARKGOLD }}
                     >
                       Date
@@ -557,7 +587,7 @@ export function AdvancePayments() {
                   </div>
                   <div>
                     <label
-                      className="block text-sm font-medium mb-1"
+                      className="block text-sm font-bold mb-1 uppercase tracking-tight"
                       style={{ color: DARKGOLD }}
                     >
                       Status
@@ -580,20 +610,19 @@ export function AdvancePayments() {
                     </select>
                   </div>
                 </div>
-                <div className="flex justify-end gap-3">
-                  <button
-                    onClick={() => setShowForm(false)}
-                    className="px-4 py-2 rounded-lg text-sm"
-                    style={{
-                      border: "1px solid #E5E1DA",
-                      color: DARKGOLD,
-                    }}
-                  >
-                    Cancel
-                  </button>
+              </div>
+              
+              <div className="px-6 py-4 flex justify-end gap-3 bg-slate-50 border-t border-gray-100">
+                <button
+                  onClick={() => setShowForm(false)}
+                  className="px-6 py-2 rounded-lg text-sm font-bold text-gray-500 hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+                {!isDateClosed && (
                   <button
                     onClick={handleSave}
-                    className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white"
+                    className="flex items-center gap-2 px-8 py-2 rounded-lg text-sm font-bold text-white shadow-lg shadow-yellow-200"
                     style={{
                       background: "linear-gradient(135deg, #C6A75E, #A8832D)",
                     }}
@@ -601,7 +630,7 @@ export function AdvancePayments() {
                     <Save className="w-4 h-4" />{" "}
                     {editingId ? "Update" : "Record"}
                   </button>
-                </div>
+                )}
               </div>
             </div>
           </div>

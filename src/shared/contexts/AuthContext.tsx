@@ -34,6 +34,8 @@ interface AuthContextType {
   isRestaurantUser: boolean;
   businessDay: string | null;
   refreshBusinessDay: () => Promise<void>;
+  restaurantBusinessDay: string | null;
+  refreshRestaurantBusinessDay: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [licenseStatus, setLicenseStatus] = useState<string | null>(null);
   const [isTrialPeriod, setIsTrialPeriod] = useState(false);
   const [businessDay, setBusinessDay] = useState<string | null>(null);
+  const [restaurantBusinessDay, setRestaurantBusinessDay] = useState<string | null>(null);
 
   // On mount, restore session from localStorage
   useEffect(() => {
@@ -111,8 +114,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const refreshRestaurantBusinessDay = async () => {
+    if (!currentHotelId || currentHotelId === 'null') return;
+    try {
+      const res = await api.get(`/restaurant/business-day?hotelId=${currentHotelId}`);
+      if (res.data.status === 'success') {
+        setRestaurantBusinessDay(res.data.data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch restaurant business day:", err);
+    }
+  };
+
   useEffect(() => {
     refreshBusinessDay();
+    refreshRestaurantBusinessDay();
   }, [currentHotelId, token]);
 
   const login = async (username: string, password: string): Promise<void> => {
@@ -242,6 +258,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isRestaurantUser,
     businessDay,
     refreshBusinessDay,
+    restaurantBusinessDay,
+    refreshRestaurantBusinessDay,
   }), [
     user,
     token,
@@ -255,6 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isPMSUser,
     isRestaurantUser,
     businessDay,
+    restaurantBusinessDay,
   ]);
 
   return (

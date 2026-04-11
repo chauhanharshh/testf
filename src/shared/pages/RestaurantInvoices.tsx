@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { exportToCSV, printTable, formatDateForCSV } from '../utils/tableExport';
 import { AppLayout } from "../layouts/AppLayout";
 import { usePMS } from "../contexts/PMSContext";
@@ -62,6 +63,12 @@ export default function RestaurantInvoices() {
     const [isPaying, setIsPaying] = useState(false);
     const [isPrinting, setIsPrinting] = useState(false);
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
+
+    // Native Printer Settings (Shared with POS)
+    const BILL_PRINTER_KEY = "preferred_bill_printer";
+    const [selectedBillPrinter, setSelectedBillPrinter] = useState<string>(() => {
+        try { return localStorage.getItem(BILL_PRINTER_KEY) || ""; } catch { return ""; }
+    });
 
     const invoicesPath = user?.role === "admin" ? "/admin/restaurant/invoices" : "/hotel/restaurant/invoices";
     const GOLD = "var(--accent-color, #C6A75E)";
@@ -217,9 +224,57 @@ export default function RestaurantInvoices() {
         }
     };
 
-    const handlePreviewPrint = () => {
+    const handlePreviewPrint = async () => {
         setIsPrinting(true);
-        window.print();
+        
+        try {
+            const inv = invoiceToPreview;
+            const selectedHotel = hotels.find(h => h.id === inv.hotelId);
+            const subtotal = Number(inv.subtotal || 0);
+            
+            // Re-calculate or use existing fields
+            const data = {
+                hotel_name: selectedHotel?.name || "HOTEL RESTAURANT",
+                invoice_number: inv.invoiceNumber || "-",
+                date: formatReceiptDateTime(inv.billDate || inv.invoiceDate || inv.createdAt),
+                table_number: getNonEmptyValue(
+                    inv.restaurantOrder?.tableNumber,
+                    inv.tableNumber,
+                    inv.order?.tableNumber
+                ) || "-",
+                room_number: inv.restaurantOrder?.room?.roomNumber || null,
+                steward: inv.restaurantOrder?.stewardName || "Staff",
+                subtotal: subtotal,
+                discount: 0,
+                misc_charge: Number(inv.miscCharge || 0),
+                tax_amount: selectedHotel?.restaurantGstEnabled ? subtotal * 0.05 : 0,
+                service_charge: (selectedHotel?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0,
+                total_amount: Number(inv.totalAmount || 0),
+                items: (inv.restaurantOrder?.orderItems || []).map((item: any) => ({
+                    name: item.menuItem?.itemName || "Item",
+                    quantity: Number(item.quantity || 0),
+                    price: Number(item.price || 0),
+                    amount: Number(item.itemTotal || (Number(item.quantity) * Number(item.price)))
+                })),
+                printer_config: {
+                    connection_type: "USB",
+                    printer_name: selectedBillPrinter || ""
+                }
+            };
+
+            const success = await invoke("print_thermal_bill", { data });
+            if (success) {
+                // success
+            } else {
+                // Fallback to browser print if native fails
+                window.print();
+            }
+        } catch (err) {
+            console.error("Native print failed, falling back to browser:", err);
+            window.print();
+        } finally {
+            setIsPrinting(false);
+        }
     };
 
     const getNonEmptyValue = (...values: any[]) => {
@@ -271,11 +326,36 @@ export default function RestaurantInvoices() {
     };
 
     const formatReceiptItemLine = (itemName: string, qty: number, price: number, amount: number) => {
-        const name = String(itemName || "").slice(0, 16).padEnd(16, " ");
+        const nameLimit = 16;
         const qtyText = String(qty).padStart(4, " ");
-        const priceText = price.toFixed(2).padStart(6, " ");
-        const amountText = amount.toFixed(2).padStart(6, " ");
-        return `${name} ${qtyText} ${priceText} ${amountText}`;
+        const priceText = price.toFixed(2).padStart(8, " ");
+        const amountText = amount.toFixed(2).padStart(8, " ");
+        const numbers = ` ${qtyText} ${priceText} ${amountText}`;
+        
+        // Split itemName into chunks of nameLimit
+        const nameChars = String(itemName || "").split("");
+        const nameLines: string[] = [];
+        let currentLine = "";
+        
+        nameChars.forEach(char => {
+            if (currentLine.length < nameLimit) {
+                currentLine += char;
+            } else {
+                nameLines.push(currentLine);
+                currentLine = char;
+            }
+        });
+        if (currentLine) {
+            nameLines.push(currentLine.padEnd(nameLimit, " "));
+        }
+        
+        if (nameLines.length === 0) nameLines.push("".padEnd(nameLimit, " "));
+
+        // Build the multi-line result
+        return nameLines.map((line, i) => {
+            if (i === 0) return `${line} ${numbers}`;
+            return line;
+        }).join("\n");
     };
 
     const formatReceiptMetaLine = (label: string, value: string) => {
@@ -321,7 +401,7 @@ export default function RestaurantInvoices() {
         return (
             <div
                 className="mx-auto bg-white text-black"
-                style={{ width: "76mm", fontFamily: "'Courier New', monospace", fontSize: "11px", lineHeight: 1.35 }}
+                style={{ width: "76mm", fontFamily: "'Courier New', monospace", fontSize: "12px", fontWeight: 700, lineHeight: 1.35 }}
             >
                 {/* Added: center align restaurant invoice heading */}
                 <div style={{ textAlign: "center" }}>
@@ -335,7 +415,7 @@ export default function RestaurantInvoices() {
                             />
                         </div>
                     )}
-                    <div className="font-bold text-[14px] leading-tight" style={{ color: selectedHotel?.invoiceHotelNameColor || "#000000" }}>{selectedHotel?.name || "HOTEL RESTAURANT"}</div>
+                    <div className="font-extrabold text-[18px] leading-tight" style={{ color: selectedHotel?.invoiceHotelNameColor || "#000000", textTransform: "uppercase" }}>{selectedHotel?.name || "HOTEL RESTAURANT"}</div>
                     {/* Removed: custom lines from restaurant invoice as requested */}
                     {lines.line1 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line1}</div>}
                     {lines.line2 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
@@ -345,7 +425,7 @@ export default function RestaurantInvoices() {
                         <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>GSTIN: {selectedHotel.gstNumber}</div>
                     )}
                     <div className="leading-tight">{RECEIPT_DASH}</div>
-                    <div className="font-bold leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
+                    <div className="font-extrabold leading-tight text-[15px]" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
                 </div>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
                 <pre className="m-0 whitespace-pre leading-tight">
@@ -368,7 +448,9 @@ export default function RestaurantInvoices() {
                     {Number(inv.miscCharge || 0) > 0 ? `\n${formatReceiptTotalLine("Misc. Charge", Number(inv.miscCharge))}` : ""}
                 </pre>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
-                <div className="text-center font-bold text-[14px] leading-tight">NET PAYABLE : {netPayable.toFixed(2)}</div>
+                <div className="text-center font-black text-[18px] leading-tight border-t border-b border-black py-1 my-1">
+                    NET PAYABLE : {netPayable.toFixed(2)}
+                </div>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
                 <div className="leading-tight">Cashier : {steward}</div>
                 <div className="text-center leading-tight">{RECEIPT_DASH}</div>
@@ -415,8 +497,9 @@ export default function RestaurantInvoices() {
                                 color: #000;
                                 background: #fff;
                                 font-family: 'Courier New', monospace;
-                                font-size: 11px;
+                                font-size: 12px;
                                 line-height: 1.35;
+                                font-weight: bold;
                             }
                             .center { text-align: center; }
                             .bold { font-weight: bold; }
@@ -964,7 +1047,7 @@ ${miscCharge > 0 ? formatReceiptTotalLine("Misc. Charge", miscCharge) : ""}</pre
                                         { id: 'cash', label: 'Cash', icon: <DollarSign className="w-4 h-4" /> },
                                         { id: 'upi', label: 'UPI', icon: <Smartphone className="w-4 h-4" /> },
                                         { id: 'card', label: 'Card', icon: <CreditCard className="w-4 h-4" /> },
-                                        { id: 'room_bill', label: 'Room Bill', icon: <FileText className="w-4 h-4" /> }
+                                        { id: 'room', label: 'Room Bill', icon: <FileText className="w-4 h-4" /> }
                                     ].map(method => (
                                         <button
                                             key={method.id}
@@ -1017,7 +1100,7 @@ ${miscCharge > 0 ? formatReceiptTotalLine("Misc. Charge", miscCharge) : ""}</pre
                                         { id: 'cash', label: 'Cash', icon: <DollarSign className="w-4 h-4" /> },
                                         { id: 'upi', label: 'UPI', icon: <Smartphone className="w-4 h-4" /> },
                                         { id: 'card', label: 'Card', icon: <CreditCard className="w-4 h-4" /> },
-                                        { id: 'room_bill', label: 'Room Bill', icon: <FileText className="w-4 h-4" /> }
+                                        { id: 'room', label: 'Room Bill', icon: <FileText className="w-4 h-4" /> }
                                     ].map(method => (
                                         <button
                                             key={method.id}

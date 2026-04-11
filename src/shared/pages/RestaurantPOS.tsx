@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useNavigate, useSearchParams, useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Hotel, RestaurantOrder, RestaurantOrderItem as OrderItem } from "../contexts/PMSContext";
 import { formatCurrency, formatDate } from "../utils/format";
-import { printHtml } from "../utils/print";
+import { printHtml, downloadHtml } from "../utils/print";
 import { resolveLogoUrl, handleLogoImageError } from "../utils/branding";
 import { toast } from "sonner";
 import api from "../services/api";
@@ -31,10 +32,21 @@ import {
   RefreshCw,
   Send,
   ArrowLeft,
+  Clock,
 } from "lucide-react";
 
-// Added: Dynamic import check for silent printing in Tauri
-const isDesktop = typeof window !== 'undefined' && (!!(window as any).__TAURI__ || !!(window as any).__TAURI_INTERNALS__);
+// Native Printer Configuration
+// These are managed via PrinterSelectorModal and persisted in localStorage
+const KOT_PRINTER_KEY = "preferred_kot_printer";
+const BILL_PRINTER_KEY = "preferred_bill_printer";
+
+const getSavedPrinter = (key: string) => {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+};
 
 const GOLD = "var(--accent-color, #C6A75E)";
 const DARKGOLD = "var(--primary, #A8832D)";
@@ -45,7 +57,7 @@ export function RestaurantPOS() {
   const location = useLocation();
   const incomingRoomId = location.state?.roomId;
   const incomingTableNumber = location.state?.tableNumber;
-  const { user, setCurrentHotelId } = useAuth();
+  const { user, setCurrentHotelId, restaurantBusinessDay } = useAuth();
   const {
     restaurantCategories,
     restaurantItems,
@@ -80,6 +92,42 @@ export function RestaurantPOS() {
       return false;
     }
   });
+
+  // Printer Management States
+  const [showPrinterSetup, setShowPrinterSetup] = useState(false);
+  const [systemPrinters, setSystemPrinters] = useState<string[]>([]);
+  const [selectedKotPrinter, setSelectedKotPrinter] = useState<string>(() => getSavedPrinter(KOT_PRINTER_KEY));
+  const [selectedBillPrinter, setSelectedBillPrinter] = useState<string>(() => getSavedPrinter(BILL_PRINTER_KEY));
+  const [printerSetupCallback, setPrinterSetupCallback] = useState<{ type: 'kot' | 'bill', data: any } | null>(null);
+
+  const fetchPrinters = async () => {
+    try {
+      const list = await invoke("get_printer_list") as string[];
+      setSystemPrinters(list);
+    } catch (err) {
+      console.error("Failed to fetch printers:", err);
+      toast.error("Could not load system printers");
+    }
+  };
+
+  const handleSavePrinters = (kot: string, bill: string) => {
+    localStorage.setItem(KOT_PRINTER_KEY, kot);
+    localStorage.setItem(BILL_PRINTER_KEY, bill);
+    setSelectedKotPrinter(kot);
+    setSelectedBillPrinter(bill);
+    setShowPrinterSetup(false);
+    toast.success("Printer settings saved!");
+
+    // If we were interrupted during a print, resume it
+    if (printerSetupCallback) {
+      if (printerSetupCallback.type === 'kot') {
+        printThermalKOT(printerSetupCallback.data, kot);
+      } else {
+        printThermalBill(printerSetupCallback.data, bill);
+      }
+      setPrinterSetupCallback(null);
+    }
+  };
 
   useEffect(() => {
     // Restaurant Admin: always force boss-mode view ON.
@@ -238,7 +286,7 @@ export function RestaurantPOS() {
   const loadRooms = useCallback(async (targetHotelId?: string) => {
     const hotelId = targetHotelId || selectedHotelId;
     if (!hotelId || isFetchingRoomsRef.current) return;
-    
+
     isFetchingRoomsRef.current = true;
     try {
       console.log('[DEBUG] Fetching checked-in rooms for hotel:', hotelId);
@@ -269,7 +317,7 @@ export function RestaurantPOS() {
     // AND the hotel actually changed (manual switch)
     const hasIncomingRoom = location.state?.roomId || location.state?.selectedRoomId;
     const hasIncomingTable = location.state?.tableNumber || location.state?.selectedTableId;
-    
+
     if (hotelChanged && !hasIncomingRoom && !hasIncomingTable) {
       console.log("POS: Hotel changed manually, clearing selections.");
       setRoomId("");
@@ -381,8 +429,8 @@ export function RestaurantPOS() {
       return;
     }
     if (isTableTarget && !tablesLoaded) {
-       console.log("POS: Waiting for tables to load for auto-selection...");
-       return;
+      console.log("POS: Waiting for tables to load for auto-selection...");
+      return;
     }
 
     let processed = false;
@@ -409,26 +457,26 @@ export function RestaurantPOS() {
             const updated = cleanedRooms.filter((id) => id !== match.id);
             localStorage.setItem("restaurant_cleaned_rooms", JSON.stringify(updated));
           }
-        } catch {}
+        } catch { }
         processed = true;
       }
-    } 
+    }
     // 2. Process Table Selection (if no room match)
     else if (targetTableNumber) {
       // Find the table that matches the target number/id
-      const tableMatch = restaurantTables.find(t => 
-        (t.hotelId === selectedHotelId || !t.hotelId) && 
+      const tableMatch = restaurantTables.find(t =>
+        (t.hotelId === selectedHotelId || !t.hotelId) &&
         String(t.name || "").trim().toLowerCase() === targetTableNumber.toLowerCase()
       );
 
       if (tableMatch) {
-         console.log("POS: Auto-selecting Table:", tableMatch.name);
-         setTableNumber(tableMatch.name);
-         setRoomId(null as any);
-         setRoomNumber("");
-         setBookingId(null as any);
-         setGuestName("");
-         processed = true;
+        console.log("POS: Auto-selecting Table:", tableMatch.name);
+        setTableNumber(tableMatch.name);
+        setRoomId(null as any);
+        setRoomNumber("");
+        setBookingId(null as any);
+        setGuestName("");
+        processed = true;
       }
     }
 
@@ -438,33 +486,33 @@ export function RestaurantPOS() {
       const newParams = new URLSearchParams(searchParams);
       newParams.delete('roomId');
       newParams.delete('tableId');
-      
+
       const newQuery = newParams.toString();
       const nextUrl = location.pathname + (newQuery ? `?${newQuery}` : "");
-      
+
       navigate(nextUrl, {
         replace: true,
-        state: { 
-          ...location.state, 
+        state: {
+          ...location.state,
           selectedRoomId: undefined,
           selectedTableId: undefined,
-          selectedRoomName: undefined 
+          selectedRoomName: undefined
         }
       });
     }
   }, [
     selectedRoomId,
     selectedTableId,
-    searchParams, 
-    checkedInRooms, 
-    allHotelsRooms, 
-    allRooms, 
+    searchParams,
+    checkedInRooms,
+    allHotelsRooms,
+    allRooms,
     restaurantTables,
-    activeHotel?.showAllRooms, 
-    selectedHotelId, 
-    location.pathname, 
-    location.search, 
-    location.state, 
+    activeHotel?.showAllRooms,
+    selectedHotelId,
+    location.pathname,
+    location.search,
+    location.state,
     navigate
   ]);
 
@@ -538,6 +586,33 @@ export function RestaurantPOS() {
       highlighted?.scrollIntoView({ block: 'nearest' });
     }
   }, [highlightedIndex]);
+
+  // Global Enter key fallback: handles Enter when item is selected but search input
+  // is not focused (e.g. after clicking a dropdown item with the mouse).
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+
+      const active = document.activeElement;
+      const isInSearchInput = active === searchInputRef.current;
+      const isInQtyInput = active === quantityInputRef.current;
+      const isInAddButton = active === addButtonRef.current;
+
+      // Only intercept when focus is NOT already handled by the inline onKeyDown handlers
+      if (isInSearchInput || isInQtyInput || isInAddButton) return;
+
+      // If a valid item is selected, move focus to quantity (Step 1)
+      if (addItemSearch.trim() && resolveAddItemFromQuery(addItemSearch)) {
+        e.preventDefault();
+        setShowItemSuggestions(false);
+        setHighlightedIndex(-1);
+        quantityInputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [addItemSearch]);
 
   const resolveAddItemFromQuery = (query: string) => {
     const q = query.trim().toLowerCase();
@@ -779,8 +854,8 @@ export function RestaurantPOS() {
       // Optimistic UI Update
       const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
       if (targetRoomId) {
-        window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
-          detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' } 
+        window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', {
+          detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' }
         }));
       }
 
@@ -930,16 +1005,16 @@ export function RestaurantPOS() {
         invoice = await generateOrderInvoice(currentId!, selectedHotelId);
         setBillToPreview(invoice);
         toast.success(`Bill ${invoice.invoiceNumber} generated!`);
-        
+
         // Fix 4.1: Finalize Billed Status — reliance on localStorage is now removed.
         const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
         if (targetRoomId) {
           window.dispatchEvent(new CustomEvent('restaurant:billed-rooms-updated'));
           window.dispatchEvent(new CustomEvent('restaurant:kots-updated'));
-          
+
           // Optimistic UI Update for immediate color change
-          window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
-            detail: { roomId: targetRoomId, status: 'BILLED' } 
+          window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', {
+            detail: { roomId: targetRoomId, status: 'BILLED' }
           }));
         }
 
@@ -970,7 +1045,7 @@ export function RestaurantPOS() {
     }
   };
 
-  const printThermalBill = (invoice: any) => {
+  const printThermalBill = async (invoice: any, passedPrinter?: string) => {
     const thermalSubtotal = Number(invoice?.subtotal ?? subtotal ?? 0);
     const thermalGst = activeHotel?.restaurantGstEnabled ? thermalSubtotal * 0.05 : 0;
     const thermalService = (activeHotel?.restaurantServiceChargeEnabled ?? true) ? thermalSubtotal * 0.10 : 0;
@@ -982,70 +1057,131 @@ export function RestaurantPOS() {
     const items = getReceiptItems(invoice);
     const contactNo = activeHotel?.phone || (activeHotel as any)?.mobile || (activeHotel as any)?.contactNumber || "-";
 
-    const getThermalHtml = () => `
-        <html><head><title>Print Receipt</title>
-        <style>
-          @page { size: 80mm auto; margin: 2mm; }
-          body {
-            width: 76mm;
-            margin: 0;
-            color: #000;
-            background: #fff;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-            line-height: 1.35;
-          }
-          .center { text-align: center; }
-          .bold { font-weight: bold; }
-          .big { font-size: 14px; }
-          pre { margin: 0; white-space: pre; font-family: inherit; }
-          .row { display: flex; justify-content: space-between; }
-          @media print {
-            html, body { width: 80mm; }
-          }
-        </style></head><body>
-          <!-- Added: center align restaurant invoice heading -->
-          <div class="center">
-            <div class="bold big" style="color: ${(activeHotel as any)?.invoiceHotelNameColor || "#000000"};">${activeHotel?.name || "HOTEL RESTAURANT"}</div>
-            <!-- Removed: custom lines from restaurant invoice as requested -->
-            ${addressLines.line1 ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">${addressLines.line1}</div>` : ""}
-            ${addressLines.line2 ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">${addressLines.line2}</div>` : ""}
-            ${addressLines.cityState ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">${addressLines.cityState}</div>` : ""}
-            <div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">Contact No: ${contactNo}</div>
-            ${activeHotel?.restaurantGstEnabled && activeHotel?.gstNumber ? `<div style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">GSTIN: ${activeHotel.gstNumber}</div>` : ""}
-            <div style="line-height:1.2;">${RECEIPT_DASH}</div>
-            <div class="bold" style="color: ${(activeHotel as any)?.invoiceHeaderColor || "#000000"};">TAX INVOICE</div>
-          </div>
-          <div class="center">${RECEIPT_DASH}</div>
-          <div>Bill Date : ${formatReceiptDateTime(invoice?.invoiceDate || invoice?.createdAt)}</div>
-          <div>Bill No.  : ${invoice?.invoiceNumber || "-"}</div>
-          <div>Table No. : ${printTableNumber}</div>
-          ${printRoomNumber ? `<div>Room No.  : ${printRoomNumber}</div>` : ""}
-          <div>Steward   : ${printSteward}</div>
-          <div class="center">${RECEIPT_DASH}</div>
-          <pre>Item          Qty  Price  Amount</pre>
-          <div class="center">${RECEIPT_DASH}</div>
-          <pre>${items.map((item: any) => formatReceiptItemLine(item.itemName, item.quantity, item.price, item.amount)).join("\n")}</pre>
-          <div class="center">${RECEIPT_DASH}</div>
-          <div class="row"><span></span><span>Total Amount : ${thermalSubtotal.toFixed(2)}</span></div>
-          <div class="row"><span></span><span>Gross Amount : ${thermalSubtotal.toFixed(2)}</span></div>
-          ${thermalGst > 0 ? `<div class="row"><span></span><span>GST (5%) : ${thermalGst.toFixed(2)}</span></div>` : ""}
-          ${thermalService > 0 ? `<div class="row"><span></span><span>S.C(10%) : ${thermalService.toFixed(2)}</span></div>` : ""}
-          <div class="center">${RECEIPT_DASH}</div>
-          <div class="row bold big"><span></span><span>NET AMOUNT : ${thermalNet.toFixed(2)}</span></div>
-          <div class="center">${RECEIPT_DASH}</div>
-          <div>Cashier : ${printSteward}</div>
-          <div class="center">${RECEIPT_DASH}</div>
-          <div class="center">Thank you for your visit</div>
-          <div class="center">${RECEIPT_DASH}</div>
-          <div class="center">HSN/SAC Code: 996332</div>
-        </body></html>
-      `;
+    try {
+      const data = {
+        hotel_name: activeHotel?.name || "HOTEL RESTAURANT",
+        hotel_address: activeHotel?.address || "",
+        hotel_phone: contactNo,
+        gst_number: activeHotel?.restaurantGstEnabled ? activeHotel.gstNumber : null,
+        bill_number: invoice?.invoiceNumber || "-",
+        bill_date: formatReceiptDateTime(invoice?.invoiceDate || invoice?.createdAt),
+        table_number: printTableNumber,
+        room_number: printRoomNumber || null,
+        steward: printSteward,
+        subtotal: thermalSubtotal,
+        gst: thermalGst,
+        service_charge: thermalService,
+        net_amount: thermalNet,
+        items: items.map((i: any) => ({
+          name: i.itemName,
+          quantity: Number(i.quantity),
+          price: Number(i.price),
+          amount: Number(i.amount)
+        })),
+        printer_config: {
+          connection_type: "USB",
+          printer_name: passedPrinter || selectedBillPrinter || ""
+        }
+      };
 
-    printHtml(getThermalHtml());
+      if (!passedPrinter && !selectedBillPrinter) {
+        // Only prompt if NO bill printer is selected (KOT printer is irrelevant for bill printing)
+        await fetchPrinters();
+        setPrinterSetupCallback({ type: 'bill', data: invoice });
+        setShowPrinterSetup(true);
+        return;
+      }
+
+      const success = await invoke("print_thermal_bill", { data });
+      if (success) {
+        toast.success("Bill printed!");
+        setShowBillPreview(false);
+        resetPOS();
+      } else {
+        // Fallback to Download
+        const html = `
+          <html>
+            <head>
+              <title>Bill ${invoice?.invoiceNumber || "Draft"}</title>
+              <style>
+                @page { size: 80mm auto; margin: 2mm; }
+                body {
+                  font-family: 'Calibri', sans-serif;
+                  width: 76mm;
+                  margin: 0 auto;
+                  font-size: 12px;
+                  line-height: 1.25;
+                  color: black;
+                }
+                .center { text-align: center; }
+                .bold { font-weight: 700; }
+                .dash { border: none; border-top: 1px dashed #000; margin: 4px 0; }
+                .meta-row { display: flex; justify-content: space-between; margin: 1px 0; }
+                .item-table { width: 100%; border-collapse: collapse; margin: 4px 0; }
+                .item-table th { text-align: left; border-bottom: 1px dashed #000; padding: 2px 0; }
+                .item-table td { padding: 2px 0; vertical-align: top; }
+                .right { text-align: right; }
+                .totals-box { margin-left: auto; width: 80%; }
+              </style>
+            </head>
+            <body>
+              <div class="center bold" style="font-size: 14px;">${activeHotel?.name || "HOTEL RESTAURANT"}</div>
+              <div class="center">${activeHotel?.address || ""}</div>
+              <div class="center">Contact: ${contactNo}</div>
+              ${activeHotel?.restaurantGstEnabled && activeHotel?.gstNumber ? `<div class="center">GSTIN: ${activeHotel.gstNumber}</div>` : ""}
+              <div class="dash"></div>
+              <div class="center bold">TAX INVOICE</div>
+              <div class="dash"></div>
+              <div class="meta-row"><span>Bill No:</span><span>${invoice?.invoiceNumber || "-"}</span></div>
+              <div class="meta-row"><span>Date:</span><span>${formatReceiptDateTime(invoice?.invoiceDate || invoice?.createdAt)}</span></div>
+              <div class="meta-row"><span>Table:</span><span>${printTableNumber}</span></div>
+              ${printRoomNumber ? `<div class="meta-row"><span>Room:</span><span>${printRoomNumber}</span></div>` : ""}
+              <div class="meta-row"><span>Steward:</span><span>${printSteward}</span></div>
+              <div class="dash"></div>
+              <table class="item-table">
+                <thead>
+                  <tr>
+                    <th style="width: 50%;">Item</th>
+                    <th class="right">Qty</th>
+                    <th class="right">Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${items.map((i: any) => `
+                    <tr>
+                      <td>${i.itemName}</td>
+                      <td class="right">${i.quantity}</td>
+                      <td class="right">${i.amount.toFixed(2)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+              <div class="dash"></div>
+              <div class="totals-box">
+                <div class="meta-row"><span>Subtotal:</span><span>${thermalSubtotal.toFixed(2)}</span></div>
+                ${thermalGst > 0 ? `<div class="row" style="display:flex; justify-content:space-between"><span>GST (5%):</span><span>${thermalGst.toFixed(2)}</span></div>` : ""}
+                ${thermalService > 0 ? `<div class="row" style="display:flex; justify-content:space-between"><span>S.C. (10%):</span><span>${thermalService.toFixed(2)}</span></div>` : ""}
+                <div class="dash"></div>
+                <div class="meta-row bold"><span>NET AMT:</span><span>${thermalNet.toFixed(2)}</span></div>
+              </div>
+              <div class="dash"></div>
+              <div class="center" style="margin-top: 4px;">Thank you for your visit</div>
+              <div class="center">HSN/SAC Code: 996332</div>
+            </body>
+          </html>
+        `;
+        downloadHtml(html, `Bill_${invoice?.invoiceNumber || "Draft"}.html`);
+        toast.info("Printer unavailable. Invoice downloaded instead.");
+        setShowBillPreview(false);
+        resetPOS();
+      }
+    } catch (err: any) {
+      console.error("Failed to print bill via Native Rust:", err);
+      toast.error(`Print Failed: ${err}`);
+    }
   };
 
-  const printThermalKOT = async (kot: any) => {
+  const printThermalKOT = async (kot: any, passedPrinter?: string) => {
     try {
       setIsProcessing(true); // Use isProcessing for saving/printing
 
@@ -1095,8 +1231,8 @@ export function RestaurantPOS() {
         // Optimistic UI Update for Draft saving
         const targetRoomId = roomId || `table:${selectedHotelId}:${tableNumber}`;
         if (targetRoomId) {
-          window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', { 
-            detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' } 
+          window.dispatchEvent(new CustomEvent('restaurant:room-status-optimistic', {
+            detail: { roomId: targetRoomId, status: 'ACTIVE_KOT' }
           }));
           // Added: trigger room card refresh so it turns RED immediately
           window.dispatchEvent(new CustomEvent('kot-created', {
@@ -1158,9 +1294,10 @@ export function RestaurantPOS() {
                 width: 76mm;
                 margin: 0 auto;
                 padding: 0;
-                font-size: 12px;
+                font-size: 13px;
                 line-height: 1.25;
                 color: black;
+                font-weight: 500;
               }
               * {
                 font-family: 'Calibri', sans-serif;
@@ -1168,41 +1305,48 @@ export function RestaurantPOS() {
               .kot-slip { width: 76mm; margin: 0 auto; }
               .kot-title {
                 text-align: center;
-                font-weight: 700;
-                font-size: 16px;
-                margin: 2px 0;
+                font-weight: 800;
+                font-size: 18px;
+                margin: 4px 0;
+                text-transform: uppercase;
               }
               .table-room {
                 text-align: center;
-                font-weight: 700;
-                font-size: 22px;
+                font-weight: 900;
+                font-size: 28px;
                 line-height: 1.1;
-                margin: 2px 0;
+                margin: 5px 0;
+                border: 2px solid #000;
+                padding: 5px 0;
               }
               .meta-row {
                 display: flex;
                 align-items: baseline;
                 gap: 0;
-                margin: 1px 0;
+                margin: 2px 0;
+                font-weight: 700;
               }
-              .meta-label { width: 75px; }
+              .meta-label { width: 85px; font-weight: 800; text-transform: uppercase; font-size: 11px; }
               .meta-colon { width: 10px; }
               .meta-value {
                 flex: 1;
                 min-width: 0;
                 word-break: break-word;
+                font-size: 14px;
               }
               .dash {
                 border: none;
-                border-top: 1px dashed #000;
+                border-top: 2px solid #000;
                 width: 100%;
-                margin: 3px 0;
+                margin: 5px 0;
               }
               .item-row {
-                padding-left: 4px;
-                margin: 1.5px 0;
+                padding: 4px 0;
+                margin: 2px 0;
                 word-break: break-word;
-                font-weight: 600;
+                font-weight: 900;
+                font-size: 16px;
+                border-bottom: 1px dashed #999;
               }
               @media print {
                 body * { visibility: hidden; }
@@ -1235,64 +1379,49 @@ export function RestaurantPOS() {
 
       setShowKOTPreview(false);
 
-      if (isDesktop) {
-        try {
-          console.log("POS: Attempting silent KOT print via Tauri invoke.");
-          const { invoke } = await import("@tauri-apps/api/core");
-          
-          await invoke("plugin:printer|print_html", {
-            html: html,
-            printerName: "", // Use system default (camelCase)
-            printerSettings: {
-              silent: true,
-              paperSize: "A4", // Thermal-friendly (camelCase)
-            }
-          });
-          resetPOS();
-          await refreshAll(true);
+      try {
+        const data = {
+          hotel_name: kotHotelName,
+          kot_number: finalKot.kotNumber || "-",
+          date: kotDate,
+          table_number: finalTable || "-",
+          room_number: finalRoom || null,
+          steward: kotSteward,
+          items: normalizedItems.map((i: any) => ({
+            name: i.itemName,
+            quantity: Number(i.quantity),
+            special_note: i.specialNote || null
+          })),
+          printer_config: {
+            connection_type: "USB",
+            printer_name: passedPrinter || selectedKotPrinter || ""
+          }
+        };
+
+        if (!passedPrinter && !selectedKotPrinter) {
+          // Specifically prompt for KOT printer if it's missing (even if bill printer is set)
+          await fetchPrinters();
+          setPrinterSetupCallback({ type: 'kot', data: finalKot });
+          setShowPrinterSetup(true);
           return;
-        } catch (e) {
-          console.warn("Silent print failed:", e);
-          toast.error("Silent printing failed. Showing print dialog instead.");
         }
-      }
 
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentWindow?.document || iframe.contentDocument;
-      if (!doc) throw new Error("Failed to access iframe document for KOT print");
-
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      const triggerPrint = () => {
-        if (iframe.contentWindow) {
-          iframe.contentWindow.focus();
-          iframe.contentWindow.print();
-          
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-          }, 500);
+        const success = await invoke("print_thermal_kot", { data });
+        if (success) {
+          toast.success("KOT printed!");
+          resetPOS();
+          refreshAll(true);
+        } else {
+          // Fallback to Download
+          downloadHtml(html, `KOT_${finalKot.kotNumber || "Draft"}.html`);
+          toast.info("Printer unavailable. KOT downloaded instead.");
+          resetPOS();
+          refreshAll(true);
         }
-      };
-
-      if (iframe.contentWindow) {
-        // Since we are showing a dialog here, we give it a tiny moment to layout
-        setTimeout(triggerPrint, 20);
+      } catch (err: any) {
+        console.error("Failed to print KOT via Native Rust:", err);
+        toast.error(`Print Failed: ${err}`);
       }
-
-      resetPOS();
-      await refreshAll(true); // Refresh orders after KOT generation
     } catch (err: any) {
       console.error("Failed to print KOT:", err);
       toast.error(err.response?.data?.message || err.message || "Failed to print KOT");
@@ -1368,10 +1497,10 @@ export function RestaurantPOS() {
   const handleBack = () => {
     // Robust navigation: super_admin and admin go to /admin, others to /hotel
     const roleBase = isH4U ? "/admin" : "/hotel";
-    const target = mode === 'modify' 
-      ? `${roleBase}/restaurant/kots` 
+    const target = mode === 'modify'
+      ? `${roleBase}/restaurant/kots`
       : `${roleBase}/restaurant/rooms`;
-      
+
     console.log(`POS: Navigating back to ${target} (role: ${user?.role})`);
     navigate(target, { replace: true });
   };
@@ -1389,6 +1518,34 @@ export function RestaurantPOS() {
             <ArrowLeft className="w-5 h-5 text-[#222] pointer-events-none" />
           </button>
           <div className="text-[15px] font-semibold">{mode === 'modify' ? 'Modify KOT' : 'Restaurant Billing'}</div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          {restaurantBusinessDay && !isNaN(new Date(restaurantBusinessDay).getTime()) && (
+            <div className="flex flex-col items-end pr-2 border-r border-[#a9a9a9]">
+              <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest leading-none">Open Date</span>
+              <span className="text-[14px] font-black text-[#222] tabular-nums leading-tight">
+                {new Date(restaurantBusinessDay).toLocaleDateString('en-GB').replace(/\//g, '-')}
+              </span>
+            </div>
+          )}
+          <div className="flex flex-col items-center px-3 py-1 bg-white/40 rounded border border-[#a9a9a9] shadow-inner">
+            <span className="text-[9px] font-bold text-[#666] uppercase tracking-tighter leading-none">System Time</span>
+            <span className="text-[13px] font-bold text-[#222] tabular-nums leading-tight">
+              {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
+          <button
+            onClick={async () => {
+              await fetchPrinters();
+              setShowPrinterSetup(true);
+            }}
+            className="flex flex-col items-center px-3 py-1 bg-white/40 rounded border border-[#a9a9a9] shadow-inner hover:bg-[#C6A75E]/20 transition-all cursor-pointer group"
+            title="Printer Settings"
+          >
+            <span className="text-[9px] font-bold text-[#666] uppercase tracking-tighter leading-none group-hover:text-[#C6A75E]">Printers</span>
+            <Printer className="w-4 h-4 text-[#222] mt-0.5 group-hover:text-[#C6A75E]" />
+          </button>
         </div>
       </div>
 
@@ -1640,6 +1797,7 @@ export function RestaurantPOS() {
                       if (e.key === 'Enter') {
                         e.preventDefault();
                         if (highlightedIndex >= 0 && filteredAddItemOptions[highlightedIndex]) {
+                          // Step 1a: highlighted item in dropdown → select it, then move to quantity
                           const item = filteredAddItemOptions[highlightedIndex];
                           setAddItemSearch(toAddItemLabel(item));
                           setSearchQuery(item.itemName);
@@ -1647,7 +1805,10 @@ export function RestaurantPOS() {
                           setHighlightedIndex(-1);
                           setTimeout(() => quantityInputRef.current?.focus(), 50);
                         } else if (resolveAddItemFromQuery(addItemSearch)) {
-                          handleAddFromSearch();
+                          // Step 1b: item already typed/resolved → just move focus to quantity
+                          setShowItemSuggestions(false);
+                          setHighlightedIndex(-1);
+                          setTimeout(() => quantityInputRef.current?.focus(), 50);
                         }
                         return;
                       }
@@ -1672,6 +1833,9 @@ export function RestaurantPOS() {
                             setAddItemSearch(toAddItemLabel(item));
                             setSearchQuery(item.itemName);
                             setShowItemSuggestions(false);
+                            setHighlightedIndex(-1);
+                            // After mouse-click selection, jump straight to quantity
+                            setTimeout(() => quantityInputRef.current?.focus(), 50);
                           }}
                           className="w-full text-left px-2.5 py-1.5 text-[12px] hover:bg-[#e8e4d4]"
                           style={{
@@ -1905,7 +2069,7 @@ export function RestaurantPOS() {
               <button
                 onClick={async () => {
                   if (isProcessing) return;
-                  
+
                   let officialKOT = null;
 
                   // For new/draft orders, save them (this will now also generate the database KOT and return it)
@@ -1917,11 +2081,11 @@ export function RestaurantPOS() {
                     officialKOT = res?.kot;
                     resetPOS();
                   }
-                  
+
                   // Print the official KOT (with real KOT number) if successfully generated, 
                   // otherwise fallback to printing the preview slip.
                   printThermalKOT(officialKOT || kotToPreview);
-                  
+
                   setShowKOTPreview(false);
                 }}
                 disabled={isProcessing}
@@ -2061,6 +2225,67 @@ export function RestaurantPOS() {
                   <Send className="w-5 h-5" />
                 )}
                 Send
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Printer Setup */}
+      {showPrinterSetup && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+            <div className="p-6 border-b border-slate-100 bg-slate-50/50">
+              <h2 className="text-xl font-bold text-slate-800">Printer Settings</h2>
+              <p className="text-xs text-slate-500 mt-1">Select your printers for direct (silent) printing.</p>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">KOT Printer (Kitchen)</label>
+                <select 
+                  value={selectedKotPrinter}
+                  onChange={(e) => setSelectedKotPrinter(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#C6A75E] focus:outline-none"
+                >
+                  <option value="">System Default</option>
+                  {systemPrinters.map(p => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Bill Printer (Counter)</label>
+                <select 
+                  value={selectedBillPrinter}
+                  onChange={(e) => setSelectedBillPrinter(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#C6A75E] focus:outline-none"
+                >
+                  <option value="">System Default</option>
+                  {systemPrinters.map(p => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+
+              {systemPrinters.length === 0 && (
+                <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg text-[11px] text-amber-700 flex gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  No printers found yet. Make sure your printers are installed and turned on.
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 bg-slate-50 border-t border-slate-100 flex gap-3">
+              <button
+                onClick={() => setShowPrinterSetup(false)}
+                className="flex-1 py-2 rounded-xl text-sm font-medium border border-slate-200 bg-white hover:bg-slate-50 transition-all text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleSavePrinters(selectedKotPrinter, selectedBillPrinter)}
+                className="flex-1 py-2 rounded-xl text-sm font-medium text-white shadow-lg transition-all active:scale-[0.98]"
+                style={{ background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})` }}
+              >
+                Save Settings
               </button>
             </div>
           </div>

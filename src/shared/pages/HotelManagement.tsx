@@ -48,8 +48,8 @@ const emptyHotel = (): Omit<Hotel, "id" | "createdAt"> => ({
   gstNumber: "",
   totalRooms: 0,
   floors: 2,
-  checkInTime: "14:00",
-  checkOutTime: "12:00",
+  checkInTime: "11:00",
+  checkOutTime: "11:00",
   taxRate: 12,
   currency: "INR",
   isActive: true,
@@ -1105,8 +1105,8 @@ export function HotelManagement() {
       email: data?.email == null ? "" : String(data.email).trim().toLowerCase(),
       website: normalizedWebsite,
       gstNumber: data?.gstNumber == null ? "" : String(data.gstNumber).trim(),
-      checkInTime: data?.checkInTime || "14:00",
-      checkOutTime: data?.checkOutTime || "12:00",
+      checkInTime: data?.checkInTime || "11:00",
+      checkOutTime: data?.checkOutTime || "11:00",
       floors: data?.floors === "" || data?.floors == null ? null : Number(data.floors),
       totalRooms:
         data?.totalRooms === "" || data?.totalRooms == null

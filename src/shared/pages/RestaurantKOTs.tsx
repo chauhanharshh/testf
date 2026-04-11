@@ -1,4 +1,6 @@
+import { todayIST } from "../utils/dateIST";
 import { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { AppLayout } from "../layouts/AppLayout";
 import { usePMS } from "../contexts/PMSContext";
 import { exportToCSV, formatDateForCSV, printTable } from "../utils/tableExport";
@@ -30,7 +32,7 @@ export default function RestaurantKOTs() {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
-    const [dateFilter, setDateFilter] = useState(new Date().toISOString().split('T')[0]); // Default to today
+    const [dateFilter, setDateFilter] = useState(todayIST()); // Default to today
     const [selectedHotelFilter, setSelectedHotelFilter] = useState(
         user?.role === "restaurant_staff" ? user?.hotelId || "" : ""
     );
@@ -38,6 +40,12 @@ export default function RestaurantKOTs() {
     const [showPreviewModal, setShowPreviewModal] = useState(false);
     const [kotToPreview, setKotToPreview] = useState<any>(null);
     const [isPrinting, setIsPrinting] = useState(false);
+
+    // Native Printer Configs
+    const KOT_PRINTER_KEY = "preferred_kot_printer";
+    const [selectedKotPrinter, setSelectedKotPrinter] = useState<string>(() => {
+        try { return localStorage.getItem(KOT_PRINTER_KEY) || ""; } catch { return ""; }
+    });
 
     const roleBase = user?.role === "admin" ? "/admin" : "/hotel";
     const isH4U = user?.role === "admin" || user?.role === "super_admin";
@@ -122,7 +130,44 @@ export default function RestaurantKOTs() {
         setShowPreviewModal(true);
     };
 
-    const printThermalKOT = (kot: any) => {
+    const printThermalKOT = async (kot: any) => {
+        try {
+            const tableNumber = kot.order?.tableNumber || "N/A";
+            const roomNumber = kot.order?.room?.roomNumber || null;
+            const printedAt = kot.printedAt || kot.createdAt;
+            const hotelId = kot.hotelId || kot.order?.hotelId || "";
+            const hotelName = hotels.find(h => h.id === hotelId)?.name || "HOTEL RESTAURANT";
+
+            const data = {
+                hotel_name: hotelName,
+                kot_number: kot.kotNumber || "-",
+                date: new Date(printedAt).toLocaleString(),
+                table_number: String(tableNumber),
+                room_number: roomNumber,
+                steward: kot.order?.stewardName || "Staff",
+                items: kot.items.map((i: any) => ({
+                    name: i.itemName,
+                    quantity: Number(i.quantity),
+                    special_note: i.specialNote || null
+                })),
+                printer_config: {
+                    connection_type: "USB",
+                    printer_name: selectedKotPrinter || ""
+                }
+            };
+
+            const success = await invoke("print_thermal_kot", { data });
+            if (!success) {
+                // Fallback to HTML print if native fails
+                fallbackPrintHtmlKOT(kot);
+            }
+        } catch (err) {
+            console.error("Native KOT print failed:", err);
+            fallbackPrintHtmlKOT(kot);
+        }
+    };
+
+    const fallbackPrintHtmlKOT = (kot: any) => {
         const tableNumber = kot.order?.tableNumber || "N/A";
         const roomNumber = kot.order?.room?.roomNumber || "-";
         const orderType = kot.order?.room?.roomNumber ? "Room Service" : "Dine-in";

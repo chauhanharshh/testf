@@ -1,9 +1,12 @@
+import { todayIST, nightsBetween } from "../utils/dateIST";
 import { useState, useEffect } from "react";
-import { X, Save, Calculator, User, Home, Receipt } from "lucide-react";
+import { X, Save, Calculator, User, Home, Receipt, AlertCircle } from "lucide-react";
 import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency } from "../utils/format";
 import { calculateRoomTax } from "../utils/tax";
 import { toast } from "sonner";
+import { checkDayStatus } from "../services/api";
+import { PAYMENT_METHODS } from "../utils/paymentMethods";
 
 interface EditInvoiceModalProps {
   invoice: any;
@@ -16,6 +19,8 @@ const DARKGOLD = "#1e293b";
 export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
   const { updateInvoice } = usePMS();
   const [isSaving, setIsSaving] = useState(false);
+  const [isClosed, setIsClosed] = useState(false);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
 
   // Initialize state with existing invoice data (merged with booking/bill if needed)
   const [formData, setFormData] = useState({
@@ -30,9 +35,9 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
 
     // Stay Overrides
     checkInDate: invoice.checkInDate ? new Date(invoice.checkInDate).toISOString().split('T')[0] : (invoice.bill?.booking?.checkInDate || ""),
-    checkInTime: invoice.checkInTime || invoice.bill?.booking?.checkInTime || "12:00",
+    checkInTime: invoice.checkInTime || invoice.bill?.booking?.checkInTime || "11:00",
     checkOutDate: invoice.checkOutDate ? new Date(invoice.checkOutDate).toISOString().split('T')[0] : (invoice.bill?.booking?.checkOutDate || ""),
-    checkOutTime: invoice.checkOutTime || invoice.bill?.booking?.checkOutTime || "12:00",
+    checkOutTime: invoice.checkOutTime || invoice.bill?.booking?.checkOutTime || "11:00",
     roomNumber: invoice.roomNumber || invoice.bill?.booking?.roomNumber || "",
     plan: invoice.plan || invoice.bill?.booking?.plan || "EP",
     adults: invoice.adults || invoice.bill?.booking?.adults || 1,
@@ -51,8 +56,23 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
     sgst: Number(invoice.sgst || 0),
     totalAmount: Number(invoice.totalAmount || 0),
     netPayable: Number(invoice.netPayable || 0),
+    registrationNumber: invoice.registrationNumber || invoice.bill?.booking?.registrationNumber || "",
     paymentMethod: invoice.paymentMethod || invoice.modeOfPayment || "CASH",
+    invoiceDate: invoice.invoiceDate ? new Date(invoice.invoiceDate).toISOString().split('T')[0] : todayIST(),
   });
+
+  // Check if business day is closed
+  useEffect(() => {
+    const checkStatus = async () => {
+      const hotelId = invoice.hotelId || localStorage.getItem('pms_hotel_ctx');
+      if (!hotelId || !formData.invoiceDate) return;
+      setIsLoadingStatus(true);
+      const closed = await checkDayStatus(hotelId, formData.invoiceDate);
+      setIsClosed(closed);
+      setIsLoadingStatus(false);
+    };
+    checkStatus();
+  }, [invoice.hotelId, formData.invoiceDate]);
 
   const round2 = (v: number) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
   const num = (v: any) => (v === "" || v === null || v === undefined ? 0 : Number(v));
@@ -64,21 +84,14 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
       maximumFractionDigits: 2,
     }).format(Number.isFinite(amount) ? amount : 0);
 
-  const computeNights = (checkInDate: string, checkOutDate: string) => {
-    try {
-      if (!checkInDate || !checkOutDate) return 1;
-      const inD = new Date(`${checkInDate}T00:00:00`);
-      const outD = new Date(`${checkOutDate}T00:00:00`);
-      const diff = Math.round((outD.getTime() - inD.getTime()) / (1000 * 60 * 60 * 24));
-      return Math.max(1, Number.isFinite(diff) ? diff : 1);
-    } catch {
-      return 1;
-    }
-  };
+
 
   // Re-calculate totals whenever billing fields change
   useEffect(() => {
-    const nights = computeNights(formData.checkInDate, formData.checkOutDate);
+    const nights = nightsBetween(
+      `${formData.checkInDate}T${formData.checkInTime}`,
+      `${formData.checkOutDate}T${formData.checkOutTime}`
+    );
     const roomRentTotal = round2(num(formData.roomRent));
     const subtotal = round2(roomRentTotal + round2(num(formData.otherCharges)) + round2(num(formData.miscCharges)));
 
@@ -118,6 +131,10 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
   };
 
   const handleSave = async () => {
+    if (isClosed) {
+      toast.error("Cannot modify invoice for a closed business day");
+      return;
+    }
     setIsSaving(true);
     try {
       const payload = {
@@ -169,8 +186,17 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
           </button>
         </div>
 
+        {isClosed && (
+          <div className="px-6 py-3 bg-red-50 border-b border-red-100 flex items-center gap-3 text-red-700">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <div className="text-sm font-bold">
+              This business day ({formData.invoiceDate}) is CLOSED. Modifications are disabled to maintain financial integrity.
+            </div>
+          </div>
+        )}
+
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-8">
+        <div className={`flex-1 overflow-y-auto p-6 space-y-8 ${isClosed ? 'opacity-75 grayscale-[0.5] pointer-events-none' : ''}`}>
           
           {/* Section 1: Guest Details */}
           <div className="space-y-4">
@@ -212,6 +238,14 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
               <div className="space-y-1">
                 <label className="text-xs font-bold text-gray-500 uppercase">ID No</label>
                 <input name="idProofNumber" value={formData.idProofNumber} onChange={handleInputChange} className="w-full px-3 py-2 border rounded-none focus:ring-0 outline-none" placeholder="ID Number" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-500 uppercase">Registration Number</label>
+                <input name="registrationNumber" value={formData.registrationNumber} onChange={handleInputChange} className="w-full px-3 py-2 border rounded-none focus:ring-0 outline-none" placeholder="Reg. No." />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-500 uppercase">Invoice Date</label>
+                <input type="date" name="invoiceDate" value={formData.invoiceDate} onChange={handleInputChange} className="w-full px-3 py-2 border rounded-none focus:ring-0 outline-none" />
               </div>
             </div>
           </div>
@@ -314,13 +348,9 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
                   onChange={handleInputChange} 
                   className="w-full px-3 py-2.5 border-2 border-slate-200 rounded-none focus:ring-0 outline-none bg-white font-bold"
                 >
-                    <option value="CASH">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="BANK">Bank Transfer</option>
-                    <option value="CARD">Card</option>
-                    <option value="CHEQUE">Cheque</option>
-                    <option value="NEFT">NEFT / RTGS</option>
-                    <option value="CREDIT">Company Credit</option>
+                    {PAYMENT_METHODS.map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -384,19 +414,21 @@ export function EditInvoiceModal({ invoice, onClose }: EditInvoiceModalProps) {
           >
             Cancel
           </button>
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="px-8 py-2.5 rounded-none font-bold text-white flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all"
-            style={{ background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})` }}
-          >
-            {isSaving ? (
-                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
-                <Save className="w-5 h-5" />
-            )}
-            Save All Changes
-          </button>
+          {!isClosed && (
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="px-8 py-2.5 rounded-none font-bold text-white flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all"
+              style={{ background: `linear-gradient(135deg, ${GOLD}, ${DARKGOLD})` }}
+            >
+              {isSaving ? (
+                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                  <Save className="w-5 h-5" />
+              )}
+              Save All Changes
+            </button>
+          )}
         </div>
       </div>
     </div>

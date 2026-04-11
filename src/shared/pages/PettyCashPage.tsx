@@ -1,3 +1,4 @@
+import { todayIST } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
@@ -24,7 +25,7 @@ type TxnType = "receipt" | "payment";
 
 export function PettyCashPage() {
   const { user, currentHotelId, setCurrentHotelId, businessDay } = useAuth();
-  const initialDate = businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0];
+  const initialDate = businessDay ? businessDay.split("T")[0] : todayIST();
   const { hotels, pettyCash, addPettyCash } = usePMS();
   const isAdmin = user?.role === "admin";
 

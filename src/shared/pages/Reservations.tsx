@@ -1,3 +1,4 @@
+import { nightsBetween, todayIST } from "../utils/dateIST";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { exportToCSV, formatDateForCSV } from "../utils/tableExport";
@@ -5,7 +6,7 @@ import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
 import { HARDCODED_ROOM_TYPES } from "../utils/roomTypes";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency, formatDate } from "../utils/format";
+import { formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency, formatDate } from "../utils/format";
 import { Booking } from "../contexts/PMSContext";
 import { BookOpen, Plus, X, Save, Search, Eye, ChevronDown, BedDouble } from "lucide-react";
 import { BookingPreviewModal } from "../components/BookingPreviewModal";
@@ -21,7 +22,7 @@ const emptyBooking = (hotelId: string, hotel?: any, businessDay?: string | null)
   guestName: "",
   guestPhone: "",
   guestEmail: "",
-  checkInDate: businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0],
+  checkInDate: businessDay ? businessDay.split("T")[0] : todayIST(),
   checkOutDate: "",
   checkInTime: hotel?.checkInTime || "12:00",
   checkOutTime: hotel?.checkOutTime || "12:00",
@@ -226,7 +227,7 @@ export function Reservations() {
     const cinTime = checkInTime ?? form.checkInTime ?? "12:00";
     const coutTime = checkOutTime ?? form.checkOutTime ?? "12:00";
 
-    const nights = calculateRoomDays(`${checkIn}T${cinTime}`, `${checkOut}T${coutTime}`);
+    const nights = nightsBetween(`${checkIn}T${cinTime}`, `${checkOut}T${coutTime}`);
     const p = price !== undefined ? price : ((form as any).roomPrice || 0);
     const base = p * nights;
     const gstRate = p > 7500 ? 18 : 5;

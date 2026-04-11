@@ -26,6 +26,10 @@ tauri-plugin-log = "2"
 tauri-plugin-process = "2"
 tauri-plugin-http = "2"
 tauri-plugin-printer-v2 = "0.2.4"
+escposify = "0.1.0"
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3", features = ["winspool", "winuser", "minwindef"] }
 # tauri-plugin-printer = "1.0.10"
 # Fixed: HTTP and HTTPS both allowed
 

@@ -640,6 +640,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
   const [pettyCash, setPettyCash] = useState<PettyCash[]>([]);
   const [liabilities, setLiabilities] = useState<Liability[]>([]);
   const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
+  const invalidHotelIds = useRef<Set<string>>(new Set());
 
   // Removed auto-select for specific hotel "Suvidha Deluxe"
   // This ensures that "All Hotels" selection is respected throughout the app.
@@ -684,8 +685,9 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       const isPMSApp = isPMSUser;
       const isRestaurantRole = user.role === 'restaurant_staff' || user.role === 'restaurant_admin';
 
-      // Fixed: Restaurant Staff now gets all admin hotels (same as Boss Mode)
-      const adminIdParam = (user.role === 'restaurant_staff' || user.role === 'restaurant_admin') && user.hotel?.adminId
+      // Restaurant Admin gets all admin hotels to switch between them
+      // Restaurant Staff only gets their assigned hotel
+      const adminIdParam = user.role === 'restaurant_admin' && user.hotel?.adminId
         ? `?adminId=${user.hotel.adminId}`
         : "";
       const hotelsRes = await api.get(`/hotels${adminIdParam}`);
@@ -698,7 +700,17 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         user.role !== "admin" &&
         user.role !== "super_admin"
       ) {
-        const hId = currentHotelId || user.hotelId || user.hotel?.id;
+        let hId = currentHotelId || user.hotelId || user.hotel?.id;
+        // Strip any appended suffixes like :1 during fallback to prevent 404s
+        if (hId && typeof hId === 'string' && hId.includes(':')) {
+          hId = hId.split(':')[0];
+        }
+        
+        // Skip blacklisted IDs that have already returned 404 in this session
+        if (hId && invalidHotelIds.current.has(hId)) {
+          hId = null;
+        }
+
         if (hId) {
           try {
             const singleHotelRes = await api.get(`/hotels/${hId}`);
@@ -706,8 +718,15 @@ export function PMSProvider({ children }: { children: ReactNode }) {
             if (singleHotel) {
               fetchedHotels = Array.isArray(singleHotel) ? singleHotel : [singleHotel];
             }
-          } catch (singleHotelErr) {
+          } catch (singleHotelErr: any) {
             console.error("Fallback single hotel fetch failed:", singleHotelErr);
+            // If the hotel is not found (404), clear the stale context and blacklist the ID to prevent loops
+            if (singleHotelErr.response?.status === 404) {
+              const hIdStr = hId as string;
+              console.warn(`Context ID 404 detected for ${hIdStr}. Blacklisting ID and clearing context.`);
+              invalidHotelIds.current.add(hIdStr);
+              setCurrentHotelId(null);
+            }
           }
         }
       }
@@ -1120,7 +1139,9 @@ export function PMSProvider({ children }: { children: ReactNode }) {
     // Targeted state updates instead of fetchAll() 
     setBookings(prev => [...prev, booking]);
     setBills(prev => [...prev, bill]);
-    setRooms(prev => prev.map(r => r.id === booking.roomId ? { ...r, status: 'occupied' } : r));
+    // Standard walk-in or group walk-in: Update all rooms in the state
+    const roomIdsToUpdate = data.roomIds || [data.roomId];
+    setRooms(prev => prev.map(r => roomIdsToUpdate.includes(r.id) ? { ...r, status: 'occupied' } : r));
 
     // Silent refresh for everything else (stats, etc.)
     fetchAll(true);
@@ -1571,7 +1592,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         const generatedInvoiceId = res.data?.data?.id;
         if (generatedInvoiceId && payload.roomId) {
           try {
-            await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
+            await payRestaurantInvoice(generatedInvoiceId, 'room');
             res.data.data.status = 'paid';
           } catch (payErr) {
             console.error("Auto-payment for room item failed:", payErr);
@@ -1629,7 +1650,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
         const generatedInvoiceId = invoiceRes.data?.data?.id;
         if (generatedInvoiceId && id.roomId) {
           try {
-            await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
+            await payRestaurantInvoice(generatedInvoiceId, 'room');
             invoiceRes.data.data.status = 'paid';
           } catch (payErr) {
             console.error("Auto-payment for room item failed:", payErr);
@@ -1674,7 +1695,7 @@ export function PMSProvider({ children }: { children: ReactNode }) {
       const generatedInvoiceId = res.data?.data?.id;
       if (generatedInvoiceId && ((existingOrder as any)?.roomId || (existingOrder as any)?.room?.id)) {
         try {
-          await payRestaurantInvoice(generatedInvoiceId, 'room_bill');
+          await payRestaurantInvoice(generatedInvoiceId, 'room');
           res.data.data.status = 'paid';
         } catch (payErr) {
           console.error("Auto-payment for room item failed:", payErr);

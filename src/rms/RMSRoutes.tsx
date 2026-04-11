@@ -67,6 +67,7 @@ const routes = [
   { path: "/hotel/settings", Component: Settings },
   { path: "/hotel/dashboard", element: <Navigate to="/hotel/restaurant/rooms" replace /> },
   { path: "/activate-license", Component: LicenseActivation },
+  { path: "*", element: <Navigate to="/" replace /> },
 ];
 
 const isDesktopRuntime = typeof window !== "undefined" && isTauri();

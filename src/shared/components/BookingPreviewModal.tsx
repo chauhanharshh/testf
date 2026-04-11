@@ -1,7 +1,8 @@
+import { nightsBetween } from "../utils/dateIST";
 import { useState } from "react";
 import { Booking, Room, usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatDateTime, formatCheckOutDateTime } from "../utils/format";
-import { calculateStayDays, isLateCheckout } from "../utils/stayCalculation";
+import { formatActualCheckInDateTime, formatCurrency, formatDateTime, formatCheckOutDateTime } from "../utils/format";
+import { isLateCheckout } from "../utils/stayCalculation";
 import { Printer, X, User, Home, Calendar, Phone, Mail, MapPin, Briefcase, Car, Edit2, Save } from "lucide-react";
 import { resolveBrandName } from "../utils/branding";
 import { QRCodeSVG } from "qrcode.react";
@@ -19,7 +20,7 @@ const T = {
 };
 
 function daysBetween(a: string, b: string) {
-    return calculateRoomDays(a, b);
+    return nightsBetween(a, b);
 }
 
 export function BookingPreviewModal({
@@ -37,12 +38,7 @@ export function BookingPreviewModal({
     const [editedCinTime, setEditedCinTime] = useState(booking.checkInTime || "12:00");
     const [editedCoutTime, setEditedCoutTime] = useState(booking.checkOutTime || "12:00");
 
-    const nights = calculateStayDays(
-        booking.checkInDate,
-        booking.checkInTime || "12:00",
-        booking.checkOutDate,
-        booking.checkOutTime || "12:00",
-    );
+    const nights = nightsBetween(`${booking.checkInDate}T${booking.checkInTime || "12:00"}`, `${booking.checkOutDate}T${booking.checkOutTime || "12:00"}`);
     const lateCheckout = isLateCheckout(booking.checkOutTime || "");
     const displayNights = lateCheckout ? Math.max(nights - 1, 1) : nights;
     const durationLabel = lateCheckout
@@ -51,12 +47,7 @@ export function BookingPreviewModal({
 
     const handleSaveTimes = async () => {
         try {
-            const newNights = calculateStayDays(
-                booking.checkInDate,
-                editedCinTime,
-                booking.checkOutDate,
-                editedCoutTime
-            );
+            const newNights = nightsBetween(`${booking.checkInDate}TeditedCinTime`, `${booking.checkOutDate}TeditedCoutTime`);
             const rRate = firstPositiveNumber(
                 booking.roomPrice,
                 (booking as any).roomRate,

@@ -3,10 +3,11 @@ import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
 import { formatCurrency, formatDate } from "../utils/format";
-import { Calendar, CheckCircle2, CircleDashed, RefreshCcw, Lock, Trash2, Eye } from "lucide-react";
+import { Calendar, CheckCircle2, CircleDashed, RefreshCcw, Lock, Trash2, Eye, RotateCcw } from "lucide-react";
 import api from "../services/api";
 import { toast } from "sonner";
 import { HotelDayClosingPreviewModal } from "../components/HotelDayClosingPreviewModal";
+import { todayIST } from "../utils/dateIST";
 
 const GOLD = "var(--accent-color, #C6A75E)";
 const DARKGOLD = "var(--primary, #A8832D)";
@@ -49,7 +50,7 @@ export default function HotelDayClosing() {
       setBulkDateFrom(bDate);
       setBulkDateTo(bDate);
     } else {
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIST();
       setBulkDateFrom(today);
       setBulkDateTo(today);
     }
@@ -63,9 +64,13 @@ export default function HotelDayClosing() {
       if (response.data.status === "success") {
         setData(response.data.data);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching day closing records:", error);
-      toast.error("Failed to load day closing data");
+      if (error.response?.status === 404) {
+        toast.error("The selected hotel could not be found. Returning to dashboard.");
+      } else {
+        toast.error("Failed to load day closing data");
+      }
     } finally {
       setLoading(false);
     }
@@ -135,25 +140,71 @@ export default function HotelDayClosing() {
     }
   };
 
-  const handleDeleteClosing = async (id: string) => {
-    if (!window.confirm("FATAL ACTION: Are you sure you want to DELETE this day closing record? This will reopen the day and is only recommended if the closing was recorded incorrectly.")) {
+  const handleCloseOpenDate = async () => {
+    const openRecord = data.find(r => r.status === "OPEN" || r.isLive);
+    if (!openRecord) {
+      toast.error("No open date found to close.");
       return;
     }
-
+    const dateLabel = formatDate(openRecord.date);
+    if (!window.confirm(`Are you sure you want to close the day for ${dateLabel}?`)) {
+      return;
+    }
+    setIsClosing(true);
     try {
-      const response = await api.delete(`/hotel/day-closing/${id}?hotelId=${currentHotelId}`);
+      const response = await api.post("/hotel/day-closing/close", {
+        hotelId: currentHotelId,
+        date: new Date(openRecord.date).toISOString().split('T')[0]
+      });
       if (response.data.status === "success") {
-        toast.success("Record deleted successfully");
+        toast.success(`Day closed successfully for ${dateLabel}!`);
         fetchDayClosingData();
         refreshBusinessDay();
       }
     } catch (error) {
-      console.error("Error deleting record:", error);
-      toast.error("Failed to delete record");
+      console.error("Error closing open date:", error);
+      toast.error("Failed to close the open date");
+    } finally {
+      setIsClosing(false);
+    }
+  };
+
+  const handleReopenDay = async (id: string) => {
+    if (!window.confirm("Are you sure you want to REOPEN this day? This will allow you to make changes to this date again.")) {
+      return;
+    }
+
+    try {
+      const response = await api.patch(`/hotel/day-closing/${id}/reopen?hotelId=${currentHotelId}`);
+      if (response.data.status === "success") {
+        toast.success("Day reopened successfully");
+        fetchDayClosingData();
+        refreshBusinessDay();
+      }
+    } catch (error) {
+      console.error("Error reopening day:", error);
+      toast.error("Failed to reopen day");
     }
   };
 
   const hotelName = hotels.find(h => h.id === currentHotelId)?.name || "Hotel";
+
+  // Filter & Sort Logic:
+  // 1. Show all OPEN records at the top.
+  // 2. Show CLOSED records below them.
+  // 3. Hide records that are strictly after the latest OPEN date (preventing future noise).
+  const filteredData = (() => {
+    const allOpen = data.filter(r => r.status !== "CLOSED").sort((a, b) => b.date.localeCompare(a.date));
+    const allClosed = data.filter(r => r.status === "CLOSED").sort((a, b) => b.date.localeCompare(a.date));
+
+    // Boundary: Hiding future dates (anything after the latest open day)
+    const latestOpen = allOpen[0];
+    const visibleClosed = latestOpen 
+      ? allClosed.filter(r => r.date <= latestOpen.date)
+      : allClosed;
+
+    return [...allOpen, ...visibleClosed];
+  })();
 
   return (
     <AppLayout title="Hotel Day Closing">
@@ -174,6 +225,14 @@ export default function HotelDayClosing() {
             >
               <CheckCircle2 className="w-4 h-4" />
               Bulk Close
+            </button>
+            <button
+              onClick={handleCloseOpenDate}
+              disabled={isClosing || loading}
+              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition-all active:scale-95 disabled:opacity-50"
+            >
+              <Lock className="w-4 h-4" />
+              Close Open Date
             </button>
             <button 
               onClick={fetchDayClosingData}
@@ -229,11 +288,11 @@ export default function HotelDayClosing() {
                       <td colSpan={9} className="px-6 py-8 text-center text-gray-300">Loading data...</td>
                     </tr>
                   ))
-                ) : data.length === 0 ? (
+                ) : filteredData.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-6 py-12 text-center text-gray-400 italic">No records found</td>
                   </tr>
-                ) : data.map((record) => {
+                ) : filteredData.map((record) => {
                   const isLive = record.isLive || record.status === "OPEN";
                   return (
                     <tr 
@@ -246,6 +305,16 @@ export default function HotelDayClosing() {
                           <span className={`${isLive ? 'font-bold text-gray-900 text-base' : 'text-sm text-gray-600'}`}>
                             {formatDate(record.date)}
                           </span>
+                          {record.isLive && (
+                            <span style={{
+                              background: '#22c55e', color: '#fff',
+                              fontSize: '10px', padding: '2px 6px',
+                              borderRadius: '4px', marginLeft: '6px',
+                              fontWeight: 'bold'
+                            }}>
+                              LIVE
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-sm font-semibold text-green-700">{formatCurrency(record.cashRcvd)}</td>
@@ -290,11 +359,11 @@ export default function HotelDayClosing() {
                                 <CheckCircle2 className="w-3 h-3 text-green-500" /> Finalized
                               </span>
                               <button
-                                onClick={() => handleDeleteClosing(record.id)}
-                                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                                title="Delete Record"
+                                onClick={() => handleReopenDay(record.id)}
+                                className="p-1.5 text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-md transition-colors"
+                                title="Reopen Day"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <RotateCcw className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           )}

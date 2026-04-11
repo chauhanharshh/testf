@@ -34,7 +34,7 @@ const columns = [
 ];
 
 export default function RestaurantDayClosing() {
-  const { user, isAdmin, isSuperAdmin } = useAuth();
+  const { user, isAdmin, isSuperAdmin, restaurantBusinessDay, refreshRestaurantBusinessDay } = useAuth();
   const { hotels } = usePMS();
   
   // Find current active hotel or default to the first one available
@@ -117,9 +117,11 @@ export default function RestaurantDayClosing() {
       setShowPreview(false);
       setRecordToClose(null);
       fetchDayClosing();
+      refreshRestaurantBusinessDay();
     } catch (err) {
       console.error(err);
-      alert('Failed to close day. Please check for open KOTs.');
+      const errorMsg = (err as any).response?.data?.error || (err as any).response?.data?.message || 'Failed to close day.';
+      alert(errorMsg);
     } finally {
       setClosingInProgress(false);
     }
@@ -136,10 +138,11 @@ export default function RestaurantDayClosing() {
       const formattedDate = `${yyyy}-${mm}-${dd}`;
       
       await api.post('/restaurant/day-closing/reopen', {
-        hotelId: record.hotelId,
+        hotelId: recordToClose?.hotelId || record.hotelId,
         date: formattedDate
       });
       fetchDayClosing();
+      refreshRestaurantBusinessDay();
     } catch (err) {
       console.error(err);
       alert('Failed to reopen day.');
@@ -196,9 +199,18 @@ export default function RestaurantDayClosing() {
             <h1 className="text-2xl font-bold text-[#1F2937]" style={{ fontFamily: "Times New Roman, serif" }}>
               Restaurant Day Closing
             </h1>
-            <div className="flex items-center gap-2 mt-1 text-[#6B7280]">
-              <Calendar className="w-4 h-4" />
-              <span className="text-sm font-medium">Today: {todayDate}</span>
+            <div className="flex items-center gap-3 mt-1">
+              <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 rounded-xl border border-amber-200 text-amber-700 shadow-sm ring-4 ring-amber-50/50">
+                <Clock className="w-5 h-5 text-amber-600" />
+                <div>
+                   <p className="text-[10px] font-bold text-amber-500 uppercase tracking-widest leading-none mb-1">Current Open Date</p>
+                   <span className="text-lg font-black uppercase tracking-tight leading-none tabular-nums">
+                     {records.find((r: any) => r.isLive)?.date || (restaurantBusinessDay && !isNaN(new Date(restaurantBusinessDay).getTime()) 
+                       ? format(new Date(restaurantBusinessDay), 'dd-MM-yyyy') 
+                       : 'Loading...')}
+                   </span>
+                </div>
+              </div>
             </div>
           </div>
           

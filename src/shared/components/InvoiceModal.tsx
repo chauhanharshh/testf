@@ -1,9 +1,10 @@
+import { nightsBetween } from "../utils/dateIST";
 import { useMemo } from "react";
 import { DEFAULT_LOGO_URL, resolveBrandName, resolveLogoUrl } from "../utils/branding";
 import { printHtml } from "../utils/print";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { calculateStayDays, isLateCheckout } from "../utils/stayCalculation";
+import { isLateCheckout } from "../utils/stayCalculation";
 import { Printer, X, Download } from "lucide-react";
 import { numberToWords } from "../utils/numberToWords";
 
@@ -296,12 +297,7 @@ export function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
 
   const arrivalDateStr = formatDateTimeFromBookingFields(checkInDateValue, checkInTimeValue);
   const departureDateStr = formatDateTimeFromBookingFields(checkOutDateValue, checkOutTimeValue);
-  const stayDays = calculateStayDays(
-    checkInDateValue,
-    checkInTimeValue,
-    checkOutDateValue,
-    checkOutTimeValue
-  );
+  const stayDays = nightsBetween(`${checkInDateValue}TcheckInTimeValue`, `${checkOutDateValue}TcheckOutTimeValue`);
   const lateCheckoutApplied = isLateCheckout(checkOutTimeValue);
 
   console.log('Guest data:', guestData);

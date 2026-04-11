@@ -38,7 +38,20 @@ function RouterSelector() {
   }
 }
 
+import { useEffect } from "react";
+
 function App() {
+  useEffect(() => {
+    const offset = new Date().getTimezoneOffset(); // IST = -330
+    if (offset !== -330) {
+      alert(
+        "Warning: PC timezone is not set to IST (India Standard Time).\n" +
+        "Booking dates may be incorrect.\n" +
+        "Please update your system timezone."
+      );
+    }
+  }, []);
+
   return (
     <AuthProvider>
       <PMSProvider>

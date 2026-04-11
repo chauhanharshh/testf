@@ -101,4 +101,16 @@ api.interceptors.response.use(
     }
 );
 
+export const checkDayStatus = async (hotelId: string, date: string): Promise<boolean> => {
+    try {
+        const res = await api.get('/hotels/day-closing/check-status', {
+            params: { hotelId, date }
+        });
+        return !!res.data?.isClosed;
+    } catch (err) {
+        console.error('[API CHECK-DAY-STATUS]', err);
+        return false;
+    }
+};
+
 export default api;

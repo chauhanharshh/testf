@@ -1,3 +1,4 @@
+import { todayIST } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
@@ -47,7 +48,7 @@ export function RoomBlockingPage() {
   }, [roomBlocks, filterHotel]);
 
   const blockedNow = useMemo(() => {
-    const today = businessDay || new Date().toISOString().split("T")[0];
+    const today = businessDay || todayIST();
     return blocks.filter(
       (b) => b.isActive && b.fromDate <= today && b.toDate >= today,
     );
@@ -66,7 +67,7 @@ export function RoomBlockingPage() {
       });
 
       // Update room status to 'maintenance' for current blocks
-      const today = businessDay || new Date().toISOString().split("T")[0];
+      const today = businessDay || todayIST();
       if (form.fromDate <= today && form.toDate >= today) {
         await updateRoom(form.roomId!, {
           status: "maintenance",
@@ -398,7 +399,7 @@ export function RoomBlockingPage() {
                   </tr>
                 ) : (
                   blocks.map((b) => {
-                    const today = businessDay || new Date().toISOString().split("T")[0];
+                    const today = businessDay || todayIST();
                     const isCurrently =
                       b.isActive && b.fromDate <= today && b.toDate >= today;
                     return (

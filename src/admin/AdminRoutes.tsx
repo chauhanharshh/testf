@@ -267,6 +267,7 @@ const routes = [
   { path: "/hotel/gst/misc", Component: MiscGstReport },
   { path: "/hotel/gst/invoice-wise", Component: InvoiceWiseGstReport },
   { path: "/hotel/gst/sac-hsn", Component: SacHsnReport },
+  { path: "*", element: <Navigate to="/" replace /> },
 ];
 
 import { isTauri } from "@tauri-apps/api/core";

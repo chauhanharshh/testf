@@ -112,9 +112,14 @@ const HOTEL_SECTIONS: NavSection[] = [
         icon: <LayoutDashboard className="w-4 h-4" />,
       },
       {
-        label: "Bookings",
-        path: "/hotel/bookings",
-        icon: <ClipboardList className="w-4 h-4" />,
+        label: "New Check-In",
+        path: "/hotel/check-in",
+        icon: <UserPlus className="w-4 h-4" />,
+      },
+      {
+        label: "New Reservation",
+        path: "/hotel/reservations",
+        icon: <BookOpen className="w-4 h-4" />,
       },
       {
         label: "Bills",
@@ -125,6 +130,26 @@ const HOTEL_SECTIONS: NavSection[] = [
         label: "Invoices",
         path: "/hotel/invoices",
         icon: <Receipt className="w-4 h-4" />,
+      },
+      {
+        label: "Bookings",
+        path: "/hotel/bookings",
+        icon: <ClipboardList className="w-4 h-4" />,
+      },
+      {
+        label: "Checkout",
+        path: "/hotel/checkout",
+        icon: <UserMinus className="w-4 h-4" />,
+      },
+      {
+        label: "Scan QR Check-In",
+        path: "#scan-qr",
+        icon: <QrCode className="w-4 h-4" />,
+      },
+      {
+        label: "Day Closing",
+        path: "/hotel/day-closing",
+        icon: <CheckCircle className="w-4 h-4" />,
       },
       {
         label: "Expenses",
@@ -145,31 +170,6 @@ const HOTEL_SECTIONS: NavSection[] = [
         label: "Payment Vouchers",
         path: "/hotel/vouchers",
         icon: <FileCheck className="w-4 h-4" />,
-      },
-      {
-        label: "Day Closing",
-        path: "/hotel/day-closing",
-        icon: <CheckCircle className="w-4 h-4" />,
-      },
-      {
-        label: "New Reservation",
-        path: "/hotel/reservations",
-        icon: <BookOpen className="w-4 h-4" />,
-      },
-      {
-        label: "New Check-In",
-        path: "/hotel/check-in",
-        icon: <UserPlus className="w-4 h-4" />,
-      },
-      {
-        label: "Checkout",
-        path: "/hotel/checkout",
-        icon: <UserMinus className="w-4 h-4" />,
-      },
-      {
-        label: "Scan QR Check-In",
-        path: "#scan-qr",
-        icon: <QrCode className="w-4 h-4" />,
       },
     ],
   },

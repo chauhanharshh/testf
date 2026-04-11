@@ -1,9 +1,10 @@
+import { nightsBetween } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatCheckOutDateTime } from "../utils/format";
+import { formatActualCheckInDateTime, formatCurrency, formatCheckOutDateTime } from "../utils/format";
 import { exportToCSV } from "../utils/tableExport";
 import {
   Search,
@@ -110,7 +111,7 @@ export function CheckInRecordsPage() {
         "Guest", "Phone", "Room", "Check-In", "Check-Out", "Nights", "Amount", "Advance", "Status"
       ],
       rows: filtered.map(b => {
-        const nights = calculateRoomDays(
+        const nights = nightsBetween(
           `${b.checkInDate}T${(b as any)?.checkInTime || "12:00"}`,
           `${b.checkOutDate}T${(b as any)?.checkOutTime || "12:00"}`
         );
@@ -336,7 +337,7 @@ export function CheckInRecordsPage() {
                   </tr>
                 ) : (
                   filtered.map((b) => {
-                    const nights = calculateRoomDays(
+                    const nights = nightsBetween(
                       `${b.checkInDate}T${(b as any)?.checkInTime || "12:00"}`,
                       `${b.checkOutDate}T${(b as any)?.checkOutTime || "12:00"}`,
                     );

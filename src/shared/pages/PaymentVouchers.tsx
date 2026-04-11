@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { todayIST } from "../utils/dateIST";
+import { useState, useEffect } from "react";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
@@ -15,8 +16,12 @@ import {
   Printer,
   AlertCircle,
   CheckCircle,
+  Lock,
 } from "lucide-react";
 import { resolveBrandName } from "../utils/branding";
+import { checkDayStatus } from "../services/api";
+import { PAYMENT_METHODS } from "../utils/paymentMethods";
+import { toast } from "sonner";
 
 const GOLD = "#C6A75E";
 const DARKGOLD = "#A8832D";
@@ -33,19 +38,33 @@ export function PaymentVouchers() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [isDateClosed, setIsDateClosed] = useState(false);
 
   const emptyForm = (): Omit<PaymentVoucher, "id" | "voucherNumber"> => ({
     hotelId: isAdmin ? "" : user?.hotelId || "",
     payee: "",
     amount: 0,
-    voucherDate: businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0],
+    voucherDate: businessDay ? businessDay.split("T")[0] : todayIST(),
     purpose: "",
-    paymentMethod: "cash",
+    paymentMethod: "CASH",
     approvedBy: "",
     type: "payment",
     status: "pending",
   } as any);
+  
   const [form, setForm] = useState(emptyForm());
+
+  // Check if business day is closed
+  useEffect(() => {
+    const checkFormDate = async () => {
+      const hotelId = form.hotelId || (isAdmin ? hotels[0]?.id : user?.hotelId);
+      const targetDate = (form as any).voucherDate || (form as any).date;
+      if (!hotelId || !targetDate) return;
+      const closed = await checkDayStatus(hotelId, targetDate);
+      setIsDateClosed(closed);
+    };
+    checkFormDate();
+  }, [form, isAdmin, hotels, user?.hotelId]);
 
   const filtered = vouchers.filter((v) => {
     const matchHotel = hotelFilter === "all" || v.hotelId === hotelFilter;
@@ -67,7 +86,14 @@ export function PaymentVouchers() {
   };
 
   const handleSave = () => {
-    if (!form.payee || Number(form.amount) <= 0) return;
+    if (isDateClosed) {
+      toast.error("Cannot save voucher for a closed business day");
+      return;
+    }
+    if (!form.payee || Number(form.amount) <= 0) {
+      toast.error("Please provide payee and a valid amount");
+      return;
+    }
     if (editingId) {
       updateVoucher(editingId, form);
     } else {
@@ -271,12 +297,7 @@ export function PaymentVouchers() {
                       style={{
                         borderBottom: "1px solid rgba(184,134,11,0.07)",
                       }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = "#FFFFFF")
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = "white")
-                      }
+                      className="hover:bg-slate-50 transition-colors"
                     >
                       <td
                         className="px-4 py-3 font-mono text-xs font-bold"
@@ -327,41 +348,22 @@ export function PaymentVouchers() {
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => handlePrint(v)}
-                            className="p-1.5 rounded-lg text-blue-500"
-                            onMouseEnter={(e) =>
-                              (e.currentTarget.style.background = "#eff6ff")
-                            }
-                            onMouseLeave={(e) =>
-                              (e.currentTarget.style.background = "transparent")
-                            }
+                            className="p-1.5 rounded-lg text-blue-500 hover:bg-blue-50"
+                            title="Print Voucher"
                           >
                             <Printer className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => openEdit(v)}
-                            className="p-1.5 rounded-lg"
+                            className="p-1.5 rounded-lg hover:bg-slate-100"
                             style={{ color: GOLD }}
-                            onMouseEnter={(e) =>
-                            (e.currentTarget.style.background =
-                              "rgba(221, 215, 204,0.1)")
-                            }
-                            onMouseLeave={(e) =>
-                              (e.currentTarget.style.background = "transparent")
-                            }
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           {isAdmin && (
                             <button
                               onClick={() => setDeleteConfirm(v.id)}
-                              className="p-1.5 rounded-lg text-red-400"
-                              onMouseEnter={(e) =>
-                                (e.currentTarget.style.background = "#fee2e2")
-                              }
-                              onMouseLeave={(e) =>
-                              (e.currentTarget.style.background =
-                                "transparent")
-                              }
+                              className="p-1.5 rounded-lg text-red-400 hover:bg-red-50"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -369,13 +371,8 @@ export function PaymentVouchers() {
                           {(v as any).status === "pending" && (
                             <button
                               onClick={() => updateVoucher(v.id, { ...v, status: "approved" } as any)}
-                              className="p-1.5 rounded-lg text-green-500"
-                              onMouseEnter={(e) =>
-                                (e.currentTarget.style.background = "#dcfce7")
-                              }
-                              onMouseLeave={(e) =>
-                                (e.currentTarget.style.background = "transparent")
-                              }
+                              className="p-1.5 rounded-lg text-green-500 hover:bg-green-50"
+                              title="Approve Voucher"
                             >
                               <CheckCircle className="w-3.5 h-3.5" />
                             </button>
@@ -403,11 +400,11 @@ export function PaymentVouchers() {
 
         {showForm && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ background: "rgba(0,0,0,0.5)" }}
           >
             <div
-              className="w-full max-w-md rounded-2xl"
+              className="w-full max-w-md rounded-2xl overflow-hidden shadow-2xl"
               style={{ background: "white" }}
             >
               <div
@@ -417,14 +414,18 @@ export function PaymentVouchers() {
                   background: "#FFFFFF",
                 }}
               >
-                <h2
-                  style={{
-                    fontFamily: "Times New Roman, serif",
-                    color: DARKGOLD,
-                  }}
-                >
-                  {editingId ? "Edit Voucher" : "Add Voucher"}
-                </h2>
+                <div className="flex items-center gap-2">
+                  {isDateClosed && <Lock className="w-4 h-4 text-red-500" />}
+                  <h2
+                    className="font-bold"
+                    style={{
+                      fontFamily: "Times New Roman, serif",
+                      color: DARKGOLD,
+                    }}
+                  >
+                    {editingId ? "Edit Voucher" : "Add Voucher"}
+                  </h2>
+                </div>
                 <button
                   onClick={() => setShowForm(false)}
                   className="text-gray-500 hover:text-red-500"
@@ -432,14 +433,22 @@ export function PaymentVouchers() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="p-6 grid grid-cols-2 gap-4">
+
+              {isDateClosed && (
+                <div className="px-6 py-3 bg-red-50 border-b border-red-100 flex items-center gap-3 text-red-700">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <p className="text-xs font-bold uppercase">This business day is CLOSED. Modifications are disabled.</p>
+                </div>
+              )}
+
+              <div className={`p-6 grid grid-cols-2 gap-4 ${isDateClosed ? 'opacity-60 pointer-events-none' : ''}`}>
                 {isAdmin && (
                   <div className="col-span-2">
                     <label
-                      className="block text-sm font-medium mb-1"
+                      className="block text-sm font-bold mb-1 uppercase tracking-tight"
                       style={{ color: DARKGOLD }}
                     >
-                      Hotel *
+                      Hotel <span className="text-red-500">*</span>
                     </label>
                     <select
                       className="w-full px-3 py-2.5 rounded-lg outline-none"
@@ -460,10 +469,10 @@ export function PaymentVouchers() {
                 )}
                 <div>
                   <label
-                    className="block text-sm font-medium mb-1"
+                    className="block text-sm font-bold mb-1 uppercase tracking-tight"
                     style={{ color: DARKGOLD }}
                   >
-                    Payee *
+                    Payee <span className="text-red-500">*</span>
                   </label>
                   <input
                     className="w-full px-3 py-2.5 rounded-lg outline-none"
@@ -476,10 +485,10 @@ export function PaymentVouchers() {
                 </div>
                 <div>
                   <label
-                    className="block text-sm font-medium mb-1"
+                    className="block text-sm font-bold mb-1 uppercase tracking-tight"
                     style={{ color: DARKGOLD }}
                   >
-                    Amount (₹) *
+                    Amount (₹) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -495,8 +504,8 @@ export function PaymentVouchers() {
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-sm font-medium mb-1" style={{ color: DARKGOLD }}>
-                    Description / Purpose *
+                  <label className="block text-sm font-bold mb-1 uppercase tracking-tight" style={{ color: DARKGOLD }}>
+                    Description / Purpose <span className="text-red-500">*</span>
                   </label>
                   <input
                     className="w-full px-3 py-2.5 rounded-lg outline-none"
@@ -507,7 +516,7 @@ export function PaymentVouchers() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-1" style={{ color: DARKGOLD }}>
+                  <label className="block text-sm font-bold mb-1 uppercase tracking-tight" style={{ color: DARKGOLD }}>
                     Date
                   </label>
                   <input
@@ -520,24 +529,24 @@ export function PaymentVouchers() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-1" style={{ color: DARKGOLD }}>
+                   <label className="block text-sm font-bold mb-1 uppercase tracking-tight" style={{ color: DARKGOLD }}>
                     Type
                   </label>
                   <div className="flex gap-2">
                     <button
                       onClick={() => setForm(f => ({ ...f, type: "payment" }))}
-                      className={`flex-1 py-2.5 rounded-lg text-sm font-medium border-2 transition-all ${(form as any).type === "payment"
-                        ? "border-red-500 bg-red-50 text-red-700"
-                        : "border-gray-200 text-gray-500 hover:border-red-200"
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase transition-all shadow-sm ${(form as any).type === "payment"
+                        ? "bg-red-500 text-white shadow-red-200"
+                        : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                         }`}
                     >
                       Payment
                     </button>
                     <button
                       onClick={() => setForm(f => ({ ...f, type: "receipt" }))}
-                      className={`flex-1 py-2.5 rounded-lg text-sm font-medium border-2 transition-all ${(form as any).type === "receipt"
-                        ? "border-green-500 bg-green-50 text-green-700"
-                        : "border-gray-200 text-gray-500 hover:border-green-200"
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase transition-all shadow-sm ${(form as any).type === "receipt"
+                        ? "bg-green-600 text-white shadow-green-200"
+                        : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                         }`}
                     >
                       Receipt
@@ -546,36 +555,36 @@ export function PaymentVouchers() {
                 </div>
                 <div>
                   <label
-                    className="block text-sm font-medium mb-1"
+                    className="block text-sm font-bold mb-1 uppercase tracking-tight"
                     style={{ color: DARKGOLD }}
                   >
                     Payment Method
                   </label>
                   <select
-                    className="w-full px-3 py-2.5 rounded-lg outline-none"
+                    className="w-full px-3 py-2.5 rounded-lg outline-none font-bold"
                     style={{ border: "2px solid #E5E1DA" }}
                     value={form.paymentMethod}
                     onChange={(e) =>
                       setForm((f) => ({
                         ...f,
                         paymentMethod: e.target
-                          .value as PaymentVoucher["paymentMethod"],
+                          .value as any,
                       }))
                     }
                   >
-                    {["cash", "bank", "card", "upi"].map((m) => (
+                    {PAYMENT_METHODS.map((m) => (
                       <option key={m} value={m}>
-                        {m.toUpperCase()}
+                        {m}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1" style={{ color: DARKGOLD }}>
+                  <label className="block text-sm font-bold mb-1 uppercase tracking-tight" style={{ color: DARKGOLD }}>
                     Status
                   </label>
                   <select
-                    className="w-full px-3 py-2.5 rounded-lg outline-none"
+                    className="w-full px-3 py-2.5 rounded-lg outline-none font-bold"
                     style={{ border: "2px solid #E5E1DA" }}
                     value={(form as any).status}
                     onChange={(e) => setForm(f => ({ ...f, status: e.target.value as any }))}
@@ -585,50 +594,46 @@ export function PaymentVouchers() {
                     <option value="rejected">Rejected</option>
                   </select>
                 </div>
-                <div className="col-span-2 flex justify-end gap-3">
-                  <button
-                    onClick={() => setShowForm(false)}
-                    className="px-4 py-2 rounded-lg text-sm"
-                    style={{
-                      border: "1px solid #E5E1DA",
-                      color: DARKGOLD,
-                    }}
-                  >
-                    Cancel
-                  </button>
+              </div>
+              
+              <div className="px-6 py-4 flex justify-end gap-3 bg-slate-50 border-t border-gray-100">
+                <button
+                  onClick={() => setShowForm(false)}
+                  className="px-6 py-2 rounded-lg text-sm font-bold text-gray-500 hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+                {!isDateClosed && (
                   <button
                     onClick={handleSave}
-                    className="flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white"
+                    className="flex items-center gap-2 px-8 py-2 rounded-lg text-sm font-bold text-white shadow-lg shadow-yellow-200"
                     style={{
                       background: "linear-gradient(135deg, #C6A75E, #A8832D)",
                     }}
                   >
                     <Save className="w-4 h-4" /> Save
                   </button>
-                </div>
+                )}
               </div>
             </div>
           </div>
         )}
         {deleteConfirm && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ background: "rgba(0,0,0,0.5)" }}
           >
             <div
-              className="w-80 rounded-2xl p-6 text-center"
+              className="w-full max-w-sm rounded-2xl p-8 text-center"
               style={{ background: "white" }}
             >
-              <AlertCircle className="w-12 h-12 mx-auto mb-3 text-red-500" />
-              <p className="font-semibold mb-4">Delete this voucher?</p>
-              <div className="flex gap-3">
+              <AlertCircle className="w-16 h-16 mx-auto mb-4 text-red-500" />
+              <h3 className="text-xl font-bold mb-2">Delete Voucher?</h3>
+              <p className="text-gray-500 text-sm mb-6">This action cannot be undone and will affect your financial reports.</p>
+              <div className="flex gap-4">
                 <button
                   onClick={() => setDeleteConfirm(null)}
-                  className="flex-1 py-2 rounded-lg text-sm"
-                  style={{
-                    border: "1px solid #E5E1DA",
-                    color: DARKGOLD,
-                  }}
+                  className="flex-1 py-3 rounded-xl text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
                 >
                   Cancel
                 </button>
@@ -637,7 +642,7 @@ export function PaymentVouchers() {
                     deleteVoucher(deleteConfirm);
                     setDeleteConfirm(null);
                   }}
-                  className="flex-1 py-2 rounded-lg text-sm font-medium text-white bg-red-500"
+                  className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 shadow-lg shadow-red-200 transition-colors"
                 >
                   Delete
                 </button>

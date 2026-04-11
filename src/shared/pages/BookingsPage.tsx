@@ -1,9 +1,10 @@
+import { nightsBetween } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS } from "../contexts/PMSContext";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency, formatCheckOutDateTime } from "../utils/format";
+import { formatActualCheckInDateTime, formatCurrency, formatCheckOutDateTime } from "../utils/format";
 import { exportToCSV } from "../utils/tableExport";
 import {
   Search,
@@ -539,7 +540,7 @@ export function BookingsPage() {
                 bg: "#f3f4f6",
                 text: "#6B7280",
               };
-              const nights = calculateRoomDays(
+              const nights = nightsBetween(
                 `${b.checkInDate}T${(b as any)?.checkInTime || "12:00"}`,
                 `${b.checkOutDate}T${(b as any)?.checkOutTime || "12:00"}`,
               );
@@ -736,7 +737,7 @@ export function BookingsPage() {
                   </div>
                 ) : (
                   filtered.map((b) => {
-                    const nights = calculateRoomDays(
+                    const nights = nightsBetween(
                       `${b.checkInDate}T${(b as any)?.checkInTime || "12:00"}`,
                       `${b.checkOutDate}T${(b as any)?.checkOutTime || "12:00"}`,
                     );
@@ -860,7 +861,7 @@ export function BookingsPage() {
                     </tr>
                   ) : (
                     filtered.map((b) => {
-                      const nights = calculateRoomDays(
+                      const nights = nightsBetween(
                         `${b.checkInDate}T${(b as any)?.checkInTime || "12:00"}`,
                         `${b.checkOutDate}T${(b as any)?.checkOutTime || "12:00"}`,
                       );

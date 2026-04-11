@@ -1,3 +1,4 @@
+import { todayIST } from "../utils/dateIST";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router";
@@ -35,7 +36,7 @@ export function MiscCharges() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-  const emptyCount = businessDay ? businessDay.split("T")[0] : new Date().toISOString().split("T")[0];
+  const emptyCount = businessDay ? businessDay.split("T")[0] : todayIST();
   const empty = (): Omit<MiscCharge, "id"> & { guestName?: string; roomNumber?: string; roomId?: string; bookingId?: string } => ({
     hotelId: isAdmin ? "" : user?.hotelId || "",
     guestName: "",

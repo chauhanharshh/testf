@@ -1,3 +1,4 @@
+import { todayIST } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
@@ -104,7 +105,7 @@ export function TodaysView() {
   const [search, setSearch] = useState("");
   const [editingInvoice, setEditingInvoice] = useState<any>(null);
 
-  const todayStr = dateFilter || businessDay || new Date().toISOString().split("T")[0];
+  const todayStr = dateFilter || businessDay || todayIST();
 
   const filteredBookings = useMemo(
     () =>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
@@ -82,6 +83,16 @@ export function RoomKOTWall() {
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [kotToCancel, setKotToCancel] = useState<any>(null);
+
+  // Native Printer Configs
+  const KOT_PRINTER_KEY = "preferred_kot_printer";
+  const BILL_PRINTER_KEY = "preferred_bill_printer";
+  const [selectedKotPrinter, setSelectedKotPrinter] = useState<string>(() => {
+    try { return localStorage.getItem(KOT_PRINTER_KEY) || ""; } catch { return ""; }
+  });
+  const [selectedBillPrinter, setSelectedBillPrinter] = useState<string>(() => {
+    try { return localStorage.getItem(BILL_PRINTER_KEY) || ""; } catch { return ""; }
+  });
 
   const roleBase = user?.role === "admin" ? "/admin" : "/hotel";
   const isKotOpen = (kot: any) => String(kot?.status || "").toUpperCase() === "OPEN";
@@ -429,15 +440,87 @@ export function RoomKOTWall() {
     }
   };
 
-  const handlePrintKot = (kot: any) => {
+  const handlePrintKot = async (kot: any) => {
     setPrintingKotId(kot.id);
     setPrintMode("kot");
-    triggerPrintWhenReady();
+    
+    try {
+      const hotelId = kot.hotelId || user?.hotelId || "";
+      const hotelName = hotels.find(h => h.id === hotelId)?.name || "HOTEL RESTAURANT";
+      
+      const data = {
+        hotel_name: hotelName,
+        kot_number: kot.kotNumber || "-",
+        date: formatKotDateTime(kot.printedAt || kot.createdAt),
+        table_number: String(kot.order?.room?.roomNumber || kot.order?.tableNumber || "-"),
+        room_number: kot.order?.room?.roomNumber || null,
+        steward: kot.order?.stewardName || "Staff",
+        items: (kot.items || []).map((i: any) => ({
+          name: i.itemName,
+          quantity: Number(i.quantity),
+          special_note: i.specialNote || null
+        })),
+        printer_config: {
+          connection_type: "USB",
+          printer_name: selectedKotPrinter || ""
+        }
+      };
+
+      const success = await invoke("print_thermal_kot", { data });
+      if (!success) {
+        triggerPrintWhenReady();
+      }
+    } catch (err) {
+      console.error("Native KOT print failed:", err);
+      triggerPrintWhenReady();
+    }
   };
 
-  const handlePreviewPrint = () => {
+  const handlePreviewPrint = async () => {
     setIsPrinting(true);
-    triggerPrintWhenReady();
+    
+    try {
+      const inv = invoiceToPreview;
+      if (!inv) throw new Error("No invoice to preview");
+      
+      const selectedHotel = hotels.find(h => h.id === inv.hotelId);
+      const subtotal = Number(inv.subtotal || 0);
+      
+      const data = {
+        hotel_name: selectedHotel?.name || "HOTEL RESTAURANT",
+        invoice_number: inv.invoiceNumber || "-",
+        date: formatDateTime(inv.invoiceDate || inv.createdAt),
+        table_number: String(inv.restaurantOrder?.tableNumber || inv.tableNumber || "-"),
+        room_number: inv.restaurantOrder?.room?.roomNumber || null,
+        steward: inv.restaurantOrder?.stewardName || "Staff",
+        subtotal: subtotal,
+        discount: 0,
+        misc_charge: 0,
+        tax_amount: (selectedHotel as any)?.restaurantGstEnabled ? subtotal * 0.05 : 0,
+        service_charge: ((selectedHotel as any)?.restaurantServiceChargeEnabled ?? true) ? subtotal * 0.10 : 0,
+        total_amount: inv.totalAmount || 0,
+        items: (inv.restaurantOrder?.orderItems || []).map((item: any) => ({
+          name: item.menuItem?.itemName || item.itemName || "Item",
+          quantity: Number(item.quantity || 0),
+          price: Number(item.price || 0),
+          amount: Number(item.itemTotal || (Number(item.quantity) * Number(item.price)))
+        })),
+        printer_config: {
+          connection_type: "USB",
+          printer_name: selectedBillPrinter || ""
+        }
+      };
+
+      const success = await invoke("print_thermal_bill", { data });
+      if (success) {
+        setIsPrinting(false);
+      } else {
+        triggerPrintWhenReady();
+      }
+    } catch (err) {
+      console.error("Native bill print failed:", err);
+      triggerPrintWhenReady();
+    }
   };
 
   const handleModifyKot = (kotId: string) => {
@@ -626,7 +709,7 @@ export function RoomKOTWall() {
     return (
       <div
         className="mx-auto bg-white text-black"
-        style={{ width: "76mm", fontFamily: "'Courier New', monospace", fontSize: "11px", lineHeight: 1.35 }}
+        style={{ width: "76mm", fontFamily: "'Courier New', monospace", fontSize: "12px", fontWeight: 700, lineHeight: 1.35 }}
       >
         {/* Fix 2.4: removed duplicate logo — only render inside center-aligned header */}
         <div style={{ textAlign: "center" }}>
@@ -640,14 +723,14 @@ export function RoomKOTWall() {
               />
             </div>
           )}
-          <div className="font-bold text-[14px] leading-tight" style={{ color: selectedHotel?.invoiceHotelNameColor || "#000000" }}>{selectedHotel?.name || "HOTEL RESTAURANT"}</div>
+          <div className="font-extrabold text-[18px] leading-tight" style={{ color: selectedHotel?.invoiceHotelNameColor || "#000000", textTransform: "uppercase" }}>{selectedHotel?.name || "HOTEL RESTAURANT"}</div>
           {/* Removed: custom lines from restaurant invoice as requested */}
           {lines.line1 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line1}</div>}
           {lines.line2 && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.line2}</div>}
           {lines.cityState && <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>{lines.cityState}</div>}
           <div className="leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>Contact No: {contactNo}</div>
           <div className="leading-tight">{RECEIPT_DASH}</div>
-          <div className="font-bold leading-tight" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
+          <div className="font-extrabold leading-tight text-[15px]" style={{ color: selectedHotel?.invoiceHeaderColor || "#000000" }}>TAX INVOICE</div>
         </div>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
         <pre className="m-0 whitespace-pre leading-tight">
@@ -669,7 +752,7 @@ export function RoomKOTWall() {
           {serviceCharge > 0 ? `\n${formatReceiptTotalLine("S.C.(10%)", serviceCharge)}` : ""}
         </pre>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
-        <div className="text-center font-bold text-[14px] leading-tight">NET AMOUNT : {netPayable.toFixed(2)}</div>
+        <div className="text-center font-black text-[18px] leading-tight border-t border-b border-black py-1 my-1">NET AMOUNT : {netPayable.toFixed(2)}</div>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
         <div className="leading-tight">Cashier : {steward}</div>
         <div className="text-center leading-tight">{RECEIPT_DASH}</div>
@@ -698,10 +781,11 @@ export function RoomKOTWall() {
           width: 76mm;
           margin: 0 auto;
           padding: 0;
-          font-size: 12px;
+          font-size: 13px;
           line-height: 1.25;
           color: #000;
           background: #fff;
+          font-weight: bold;
         }
         .kot-section-line {
           white-space: nowrap;
@@ -709,16 +793,19 @@ export function RoomKOTWall() {
         }
         .kot-title {
           text-align: center;
-          font-weight: 700;
-          font-size: 16px;
-          margin: 2px 0;
+          font-weight: 800;
+          font-size: 18px;
+          margin: 4px 0;
+          text-transform: uppercase;
         }
         .kot-table-room {
           text-align: center;
-          font-weight: 700;
-          font-size: 22px;
+          font-weight: 900;
+          font-size: 28px;
           line-height: 1.1;
-          margin: 2px 0;
+          margin: 5px 0;
+          border: 2px solid #000;
+          padding: 5px 0;
         }
         .kot-meta-row {
           display: flex;

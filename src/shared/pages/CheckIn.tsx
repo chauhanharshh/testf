@@ -1,9 +1,10 @@
+import { nightsBetween, todayIST } from "../utils/dateIST";
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Room, Booking } from "../contexts/PMSContext";
-import { calculateRoomDays, formatDate, formatDateTime, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency, generateId } from "../utils/format";
+import { formatDate, formatDateTime, formatActualCheckInDateTime, formatCheckOutDateTime, formatCurrency, generateId } from "../utils/format";
 import {
   UserPlus,
   Check,
@@ -35,12 +36,12 @@ const DARKGOLD = "var(--primary, #A8832D)";
 const BG = "var(--background, #FAF7F2)";
 const BORDER = "#E5E1DA";
 
-// Theme Section Colors — all derived from the gold palette
-const CLR_REG = "#374151";    // Slate-700  — Registration
-const CLR_GUEST = "#C6A75E"; // Gold       — Guest Details
-const CLR_CHECKIN = "#A8832D"; // Dark Gold  — Check-In
-const CLR_ROOMS = "#6B7280";  // Gray-500   — Rooms
-const CLR_OTHER = "#374151";  // Slate-700  — Other Details
+// Theme Section Colors â€” all derived from the gold palette
+const CLR_REG = "#374151";    // Slate-700  â€” Registration
+const CLR_GUEST = "#C6A75E"; // Gold       â€” Guest Details
+const CLR_CHECKIN = "#A8832D"; // Dark Gold  â€” Check-In
+const CLR_ROOMS = "#6B7280";  // Gray-500   â€” Rooms
+const CLR_OTHER = "#374151";  // Slate-700  â€” Other Details
 
 const FIELD_CLS = "flex-1 bg-[#FAF7F2] border border-[#E5E1DA] rounded px-3 py-1.5 text-sm text-gray-800 outline-none transition focus:border-[#C6A75E] focus:ring-1 focus:ring-[#C6A75E]/40 placeholder:text-gray-400 h-9";
 const LABEL_CLS = "text-[10px] font-black text-[#374151] uppercase tracking-widest w-32 shrink-0";
@@ -93,12 +94,12 @@ const EMPTY_GUEST = {
 };
 
 function daysBetween(a: string, b: string) {
-  return calculateRoomDays(a, b);
+  return nightsBetween(a, b);
 }
 
 function today(businessDay?: string | null) {
   if (businessDay) return businessDay.split("T")[0];
-  return new Date().toISOString().split("T")[0];
+  return todayIST();
 }
 function tomorrow(businessDay?: string | null) {
   const d = businessDay ? new Date(businessDay) : new Date();
@@ -106,15 +107,15 @@ function tomorrow(businessDay?: string | null) {
   return d.toISOString().split("T")[0];
 }
 
-// ── ROOM PICKER ────────────────────────────────────────────────
+// â”€â”€ ROOM PICKER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function RoomPicker({
   rooms,
   selected,
   onSelect,
 }: {
   rooms: Room[];
-  selected: string;
-  onSelect: (id: string) => void;
+  selected: string[];
+  onSelect: (ids: string[]) => void;
 }) {
   const [filter, setFilter] = useState<"all" | string>("all");
   const types = [
@@ -157,24 +158,30 @@ function RoomPicker({
         {available.map((r) => (
           <button
             key={r.id}
-            onClick={() => onSelect(r.id)}
+            onClick={() => {
+              if (selected.includes(r.id)) {
+                onSelect(selected.filter((id) => id !== r.id));
+              } else {
+                onSelect([...selected, r.id]);
+              }
+            }}
             className="p-3 rounded-xl text-left transition-all"
             style={{
-              background: selected === r.id ? "rgba(221, 215, 204,0.1)" : "white",
-              border: `2px solid ${selected === r.id ? GOLD : BORDER}`,
+              background: selected.includes(r.id) ? "rgba(221, 215, 204,0.1)" : "white",
+              border: `2px solid ${selected.includes(r.id) ? GOLD : BORDER}`,
             }}
           >
             <div
               className="font-bold text-sm"
               style={{
                 fontFamily: "Times New Roman, serif",
-                color: selected === r.id ? DARKGOLD : "#1F2937",
+                color: selected.includes(r.id) ? DARKGOLD : "#1F2937",
               }}
             >
               Room {r.roomNumber}
             </div>
             <div className="text-xs mt-0.5" style={{ color: "#6B7280" }}>
-              Floor {r.floor} · {r.roomType?.name || "Standard"}
+              Floor {r.floor} Â· {r.roomType?.name || "Standard"}
             </div>
             <div className="text-xs" style={{ color: "#9CA3AF" }}>
               Max {r.maxOccupancy} guests
@@ -204,13 +211,13 @@ export function CheckIn() {
 
   const [mode, setMode] = useState<"list" | "walkin">("list");
   const [step, setStep] = useState<WizardStep>("type");
-  const [checkInType, setCheckInType] = useState<"walkin" | "reservation">("walkin");
+  const [checkInType, setCheckInType] = useState<"walkin" | "reservation" | "group">("walkin");
   const [form, setForm] = useState({
     ...EMPTY_GUEST,
     checkInDate: today(businessDay),
     checkOutDate: tomorrow(businessDay),
   });
-  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [customRoomRate, setCustomRoomRate] = useState<number>(0);
   const [roomRateInput, setRoomRateInput] = useState("");
   const [search, setSearch] = useState("");
@@ -232,7 +239,7 @@ export function CheckIn() {
     if (paramRoomId) {
       setMode("walkin");
       setStep("guest"); // Skip type selection and go to guest details if room is pre-selected
-      setSelectedRoomId(paramRoomId);
+      setSelectedRoomIds([paramRoomId]);
       const room = rooms.find((r) => r.id === paramRoomId);
       if (room) {
         const baseRate = Number(room.basePrice);
@@ -274,29 +281,26 @@ export function CheckIn() {
   );
 
   const hotel = hotels.find((h) => h.id === hotelId);
-  const selectedRoom = rooms.find((r) => r.id === selectedRoomId);
+  const selectedRooms = rooms.filter((r) => selectedRoomIds.includes(r.id));
+  const selectedRoom = selectedRooms[0];
 
   // Seed customRoomRate when a room is selected; user can override in payment step
-  const handleRoomSelect = (roomId: string) => {
-    setSelectedRoomId(roomId);
-    // Do not auto-populate customRoomRate from room.basePrice
+  const handleRoomSelect = (ids: string[]) => {
+    setSelectedRoomIds(ids);
   };
 
-  const nights =
-    form.checkInDate && form.checkOutDate
-      ? calculateRoomDays(
-        `${form.checkInDate}T${form.checkInTime || "12:00"}`,
-        `${form.checkOutDate}T${form.checkOutTime || "12:00"}`,
-      )
-      : 1;
+  const nights = nightsBetween(
+    `${form.checkInDate}T${form.checkInTime || "11:00"}`,
+    `${form.checkOutDate}T${form.checkOutTime || "11:00"}`
+  );
   const roomRate = customRoomRate > 0
     ? customRoomRate
     : (checkInType === "reservation"
       ? Number(bookings.find(b => b.id === reservationId)?.roomPrice || 0)
       : Number(selectedRoom?.basePrice || 0));
-  const roomCharge = roomRate * nights;
+  const roomCharge = roomRate * nights * selectedRoomIds.length;
   const taxInfo = calculateRoomTax(roomRate, nights);
-  const gst = taxInfo.amount;
+  const gst = taxInfo.amount * selectedRoomIds.length;
   const grandTotal = roomCharge + gst;
   const balance = grandTotal - form.advanceAmount;
 
@@ -308,14 +312,14 @@ export function CheckIn() {
     setTimeout(() => setSuccessMsg(""), 5000);
   };
 
-  // Check-in from reservation — calls real backend endpoint
+  // Check-in from reservation â€” calls real backend endpoint
   // If the booking has NO roomId (manual string or no room assigned), redirect to
   // the walk-in wizard at the "room" step with all details pre-filled.
   const handleCheckInReservation = async (bookingId: string) => {
     const booking = bookings.find((b) => b.id === bookingId);
     if (!booking) return;
 
-    // ── Case: no room assigned — redirect to room-picker wizard ─────────────
+    // â”€â”€ Case: no room assigned â€” redirect to room-picker wizard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     if (!booking.roomId) {
       // Pre-fill form from reservation data
       setForm({
@@ -359,14 +363,14 @@ export function CheckIn() {
       }
       // Remember the source reservation so we can cancel it after check-in
       setSourceReservationId(bookingId);
-      setSelectedRoomId("");
+      setSelectedRoomIds([]);
       setCheckInType("walkin");
       setMode("walkin");
       setStep("guest"); // jump straight to guest details (room selection is now in Step 2)
       return;
     }
 
-    // ── Case: room is assigned — standard direct check-in ───────────────────
+    // â”€â”€ Case: room is assigned â€” standard direct check-in â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const now = new Date();
     const actualCheckInTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     try {
@@ -379,7 +383,7 @@ export function CheckIn() {
         roomPrice: Number(booking.roomPrice || 0),
       } as any);
       showSuccess(
-        `✓ ${booking.guestName} checked in to Room ${booking.room?.roomNumber || ""}`,
+        `âœ“ ${booking.guestName} checked in to Room ${booking.room?.roomNumber || ""}`,
       );
       // Wait a brief moment for the user to see the success message before redirecting
       setTimeout(() => {
@@ -391,9 +395,12 @@ export function CheckIn() {
     }
   };
 
-  // Walk-in check-in — calls real backend walk-in endpoint
+  // Walk-in check-in â€” calls real backend walk-in endpoint
   const handleWalkIn = async () => {
-    if (!selectedRoom) return;
+    if (selectedRoomIds.length === 0) {
+      setErrorMsg("Please select at least one room");
+      return;
+    }
     if (form.advanceAmount > grandTotal) {
       setErrorMsg("Advance cannot exceed Grand Total");
       return;
@@ -401,7 +408,7 @@ export function CheckIn() {
     setErrorMsg("");
     try {
       const result = await walkInCheckIn({
-        roomId: selectedRoomId,
+        roomIds: selectedRoomIds,
         plan: form.plan || "EP",
         guestName: form.guestName,
         guestPhone: form.guestPhone,
@@ -443,12 +450,12 @@ export function CheckIn() {
       }
 
       showSuccess(
-        `✓ ${form.guestName} checked in to Room ${selectedRoom.roomNumber} — Booking #${result.booking.id.slice(-6).toUpperCase()}`,
+        `âœ“ ${form.guestName} checked in to ${selectedRoomIds.length} Room(s) (${selectedRooms.map(r => r.roomNumber).join(", ")}) â€” Booking #${result.booking.id.slice(-6).toUpperCase()}`,
       );
       setMode("list");
       setStep("type");
       setForm({ ...EMPTY_GUEST, checkInDate: today(businessDay), checkOutDate: tomorrow(businessDay) });
-      setSelectedRoomId("");
+      setSelectedRoomIds([]);
       setCustomRoomRate(0);
       setRoomRateInput("");
 
@@ -479,7 +486,7 @@ export function CheckIn() {
         !!form.guestPhone &&
         !!form.checkInDate &&
         !!form.checkOutDate &&
-        !!selectedRoomId
+        selectedRoomIds.length > 0
       );
     if (step === "payment") return true;
     return true;
@@ -576,7 +583,7 @@ export function CheckIn() {
                 {/* Step 1: Type */}
                 {step === "type" && (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       {[
                         {
                           type: "walkin",
@@ -589,6 +596,12 @@ export function CheckIn() {
                           icon: <BookOpen className="w-6 h-6" />,
                           label: "From Reservation",
                           desc: "Guest with prior booking",
+                        },
+                        {
+                          type: "group",
+                          icon: <Users className="w-6 h-6" />,
+                          label: "Group Check-In",
+                          desc: "Multiple rooms for one guest/group",
                         },
                       ].map((opt) => (
                         <button
@@ -668,7 +681,7 @@ export function CheckIn() {
                                   className="text-xs"
                                   style={{ color: "#6B7280", fontFamily: "Segoe UI, Tahoma, sans-serif" }}
                                 >
-                                  {b.room?.roomNumber ? `Room ${b.room.roomNumber}` : (b.roomNumber || "No Room Assigned")} · {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({daysBetween(b.checkInDate, b.checkOutDate)}N)
+                                  {b.room?.roomNumber ? `Room ${b.room.roomNumber}` : (b.roomNumber || "No Room Assigned")} Â· {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} â†’ {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({daysBetween(b.checkInDate, b.checkOutDate)}N)
                                 </div>
                               </div>
                               <div className="text-right mr-2">
@@ -827,7 +840,7 @@ export function CheckIn() {
                             <label className={LABEL_CLS}>Type of Guest</label>
                             <select
                               className={FIELD_CLS + " opacity-70 cursor-not-allowed"}
-                              value={checkInType === "walkin" ? "Walk-In-Guest" : "Reservation-Guest"}
+                              value={checkInType === "reservation" ? "Reservation-Guest" : "Walk-In-Guest"}
                               disabled
                             >
                               <option>Walk-In-Guest</option>
@@ -899,7 +912,7 @@ export function CheckIn() {
                             <input
                               type="text"
                               className="w-16 bg-gray-100 border border-gray-300 rounded-sm px-2 py-1 text-sm font-black h-9 outline-none"
-                              value={calculateRoomDays(form.checkInDate, form.checkOutDate)}
+                              value={nightsBetween(form.checkInDate, form.checkOutDate)}
                               readOnly
                             />
                             <span className="text-red-500 text-lg ml-1">*</span>
@@ -948,7 +961,7 @@ export function CheckIn() {
                               <div className="font-semibold">Assign a Room for {form.guestName}</div>
                               <div className="text-xs mt-0.5" style={{ color: "#92763A" }}>
                                 This reservation had no room assigned. Select a vacant room below to complete check-in.
-                                Rate ₹{customRoomRate > 0 ? customRoomRate : "—"}/night from reservation.
+                                Rate â‚¹{customRoomRate > 0 ? customRoomRate : "â€”"}/night from reservation.
                               </div>
                             </div>
                           </div>
@@ -970,9 +983,13 @@ export function CheckIn() {
                             </select>
                           </div>
                           <div className="flex items-center gap-3">
-                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Selected Room</label>
-                            <div className="flex-1 bg-gray-100 border border-gray-300 rounded-sm px-3 py-1.5 text-xs font-black min-h-[36px] flex items-center">
-                              {selectedRoom ? `Room ${selectedRoom.roomNumber} - ${selectedRoom.roomType?.name}` : "None Selected"}
+                            <label className="text-[11px] font-black text-gray-500 uppercase w-32">Selected Rooms</label>
+                            <div className="flex-1 bg-gray-100 border border-gray-300 rounded-sm px-3 py-1.5 text-xs font-black min-h-[36px] flex flex-wrap items-center gap-2">
+                              {selectedRooms.length > 0 ? selectedRooms.map(r => (
+                                <span key={r.id} className="bg-white border rounded px-1.5 py-0.5 text-blue-700">
+                                  Room {r.roomNumber}
+                                </span>
+                              )) : "None Selected"}
                             </div>
                           </div>
                         </div>
@@ -981,7 +998,7 @@ export function CheckIn() {
                           <p className="text-[10px] font-black text-gray-400 uppercase mb-3 tracking-widest">Available Vacant Rooms</p>
                           <RoomPicker
                             rooms={hotelRooms}
-                            selected={selectedRoomId}
+                            selected={selectedRoomIds}
                             onSelect={handleRoomSelect}
                           />
                         </div>
@@ -1098,7 +1115,7 @@ export function CheckIn() {
                         />
                       </div>
                       <p className="text-xs mt-1.5" style={{ color: "#9CA3AF" }}>
-                        Base rate: {formatCurrency(Number(selectedRoom.basePrice))}/night — you can override for this booking
+                        Base rate: {formatCurrency(Number(selectedRoom?.basePrice || 0))}/night — you can override for this booking
                       </p>
                     </div>
 
@@ -1112,10 +1129,10 @@ export function CheckIn() {
                     >
                       <div className="flex justify-between text-sm">
                         <span style={{ color: "#6B7280" }}>
-                          Room {selectedRoom.roomNumber} ({selectedRoom.roomType?.name || "Standard"})
+                          Total Room Charge ({selectedRoomIds.length} Rooms)
                         </span>
                         <span style={{ color: DARKGOLD }}>
-                          {nights} nights × {formatCurrency(roomRate)}
+                          {nights}N x {selectedRoomIds.length}R x {formatCurrency(roomRate)}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm">
@@ -1235,18 +1252,17 @@ export function CheckIn() {
                           <span style={{ color: "#6B7280" }}>Phone</span>
                           <span>{form.guestPhone}</span>
                           <span style={{ color: "#6B7280" }}>ID Proof</span>
-                          <span>{form.idProof || "–"}</span>
-                          <span style={{ color: "#6B7280" }}>Room</span>
+                          <span>{form.idProof || "â€“"}</span>
+                          <span style={{ color: "#6B7280" }}>Rooms</span>
                           <span
-                            className="font-semibold"
+                            className="font-semibold flex-1"
                             style={{ color: DARKGOLD }}
                           >
-                            {selectedRoom.roomNumber} ({selectedRoom.roomType?.name || "Standard"}, Floor{" "}
-                            {selectedRoom.floor})
+                            {selectedRooms.map(r => r.roomNumber).join(", ")} ({selectedRooms.length} rooms)
                           </span>
                           <span style={{ color: "#6B7280" }}>Stay</span>
                           <span>
-                            {form.checkInDate} → {form.checkOutDate} ({nights}{" "}
+                            {form.checkInDate} â†’ {form.checkOutDate} ({nights}{" "}
                             nights)
                           </span>
                           <span style={{ color: "#6B7280" }}>Guests</span>
@@ -1423,7 +1439,7 @@ export function CheckIn() {
             <input
               className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
               style={{ border: `1.5px solid ${BORDER}`, background: "white" }}
-              placeholder="Search guest or room…"
+              placeholder="Search guest or roomâ€¦"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -1459,7 +1475,7 @@ export function CheckIn() {
               className="py-12 text-center text-sm"
               style={{ color: "#9CA3AF" }}
             >
-              No pending check-ins — walk-ins can use the button above
+              No pending check-ins â€” walk-ins can use the button above
             </div>
           ) : (
             <div
@@ -1467,7 +1483,7 @@ export function CheckIn() {
               style={{ borderColor: "rgba(229,225,218,0.5)" }}
             >
               {confirmedBookings.map((b) => {
-                const nights = calculateRoomDays(
+                const nights = nightsBetween(
                   `${b.checkInDate}T${(b as any)?.checkInTime || "12:00"}`,
                   `${b.checkOutDate}T${(b as any)?.checkOutTime || "12:00"}`,
                 );
@@ -1501,13 +1517,13 @@ export function CheckIn() {
                         className="text-sm flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5"
                         style={{ color: "#6B7280" }}
                       >
-                        <span>📞 {b.guestPhone}</span>
-                        <span>🏨 Room {b.room?.roomNumber || (b.roomId ? b.roomId.slice(-4) : '–')}</span>
+                        <span>Phone: {b.guestPhone}</span>
+                        <span>Room {b.room?.roomNumber || (b.roomId ? b.roomId.slice(-4) : '-')}</span>
                         <span>
-                          📅 {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} → {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({nights}N)
+                          Stay: {formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)} - {formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)} ({nights}N)
                         </span>
                         <span>
-                          👥 {b.adults}A/{b.children}C
+                          Guests: {b.adults}A/{b.children}C
                         </span>
                       </div>
                     </div>
@@ -1614,7 +1630,7 @@ export function CheckIn() {
                       className="px-4 py-3 font-bold text-sm"
                       style={{ color: DARKGOLD }}
                     >
-                      Room {b.room?.roomNumber || (b.roomId ? b.roomId.slice(-4) : '–')}
+                      Room {b.room?.roomNumber || (b.roomId ? b.roomId.slice(-4) : '-')}
                     </td>
                     <td className="px-4 py-3 text-sm">{formatActualCheckInDateTime(b as any, (b as any)?.reservation, b.checkInDate)}</td>
                     <td className="px-4 py-3 text-sm">{formatCheckOutDateTime(b as any, (b as any)?.reservation, b.checkOutDate)}</td>

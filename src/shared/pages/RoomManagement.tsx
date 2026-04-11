@@ -1,10 +1,11 @@
+import { nightsBetween } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../contexts/AuthContext";
 import { usePMS, Room } from "../contexts/PMSContext";
 import { HARDCODED_ROOM_TYPES } from "../utils/roomTypes";
-import { calculateRoomDays, formatActualCheckInDateTime, formatCurrency } from "../utils/format";
+import { formatActualCheckInDateTime, formatCurrency } from "../utils/format";
 import { useRoomStatusColors } from "../utils/roomStatusColors";
 import {
   BedDouble,
@@ -82,7 +83,7 @@ const TYPE_OCC_MAP: Record<string, number> = {
 
 // Helper to get days stayed
 function daysBetween(from: string, to: string) {
-  return calculateRoomDays(from, to);
+  return nightsBetween(from, to);
 }
 
 // ── ROOM CARD ─────────────────────────────────────────────────
@@ -121,7 +122,7 @@ function RoomCard({
   const nights =
     room.status === "occupied" &&
     (room as any).checkInDate && (room as any).checkOutDate
-      ? calculateRoomDays(
+      ? nightsBetween(
         `${(room as any).checkInDate}T${(room as any).checkInTime || "12:00"}`,
         `${(room as any).checkOutDate}T${(room as any).checkOutTime || "12:00"}`,
       )

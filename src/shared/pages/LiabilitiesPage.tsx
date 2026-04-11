@@ -1,3 +1,4 @@
+import { todayIST } from "../utils/dateIST";
 import { useState, useMemo } from "react";
 import { useLocation } from "react-router";
 import { AppLayout } from "../layouts/AppLayout";
@@ -48,7 +49,7 @@ export function LiabilitiesPage() {
     status: "pending",
     paidAmount: 0,
     paymentHistory: [],
-    createdAt: businessDay || new Date().toISOString().split("T")[0],
+    createdAt: businessDay || todayIST(),
     dueDate: "",
   });
   const f = (k: string, v: any) => setForm((p: any) => ({ ...p, [k]: v }));
@@ -94,7 +95,7 @@ export function LiabilitiesPage() {
         status: "pending",
         paidAmount: 0,
         paymentHistory: [],
-        createdAt: businessDay || new Date().toISOString().split("T")[0],
+        createdAt: businessDay || todayIST(),
         dueDate: "",
       });
     } catch (e) {
@@ -107,7 +108,7 @@ export function LiabilitiesPage() {
       await addLiabilityPayment(id, {
         amount: payAmt,
         mode: payMode,
-        date: businessDay || new Date().toISOString().split("T")[0],
+        date: businessDay || todayIST(),
       });
       setShowPayment(null);
       setPayAmt(0);
@@ -440,7 +441,7 @@ export function LiabilitiesPage() {
                 ) : (
                   filtered.map((l) => {
                     const balance = l.amount - l.paidAmount;
-                    const today = businessDay || new Date().toISOString().split("T")[0];
+                    const today = businessDay || todayIST();
                     const isOverdue =
                       new Date(l.dueDate) < new Date(today) && l.status !== "paid";
                     return (
