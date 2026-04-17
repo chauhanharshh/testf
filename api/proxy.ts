@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Vercel Serverless Proxy — routes /api/* from HTTPS frontend to HTTP backend
 // This prevents Mixed Content browser security errors
-const TARGET_BASE_URL = 'https://api.budgetdomains.in';
+const TARGET_BASE_URL = 'https://pms-backend-1j4y.onrender.com';
 
 export default async function handler(req: any, res: any) {
     const fullUrl = req.url || '';

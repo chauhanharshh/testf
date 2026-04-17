@@ -34,6 +34,8 @@
     "jsx": "react-jsx",
     "verbatimModuleSyntax": false,
     "allowImportingTsExtensions": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
     "noEmit": true,
     "isolatedModules": true,
     "noUncheckedSideEffectImports": true,

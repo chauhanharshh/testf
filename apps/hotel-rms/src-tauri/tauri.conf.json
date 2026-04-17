@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' https://api.budgetdomains.in https://api.budgetdomains.in/api/v1 ipc: http://ipc.localhost https://accounts.google.com https://oauth2.googleapis.com https://*.googleapis.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; frame-src https://accounts.google.com;",
+      "csp": "default-src 'self'; connect-src 'self' https://pms-backend-1j4y.onrender.com https://pms-backend-1j4y.onrender.com/api/v1 ipc: http://ipc.localhost https://accounts.google.com https://oauth2.googleapis.com https://*.googleapis.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; frame-src https://accounts.google.com;",
       "dangerousDisableAssetCspModification": false
     }
   },
@@ -40,7 +40,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQyQUVFREExODkyMkIzRDkKUldUWnN5S0pvZTJ1UW5MbEVTTGVsVW5yc2RYL1FtL0FueDJzaU96enorVUxYZ0M2RVhybjFQUEkK",
       "endpoints": [
-        "https://api.budgetdomains.in/updates/latest.json"
+        "https://pms-backend-1j4y.onrender.com/updates/latest.json"
       ]
     }
   }

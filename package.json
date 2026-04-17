@@ -7,10 +7,21 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "workspaces": [
+    "hotel-app",
+    "restaurant-app",
+    "admin-app",
+    "shared"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev:hotel": "npm run dev -w hotel-app",
+    "dev:restaurant": "npm run dev -w restaurant-app",
+    "dev:admin": "npm run dev -w admin-app",
+    "dev:all": "concurrently \"npm run dev:hotel\" \"npm run dev:restaurant\" \"npm run dev:admin\"",
+    "build:hotel": "npm run build -w hotel-app",
+    "build:restaurant": "npm run build -w restaurant-app",
+    "build:admin": "npm run build -w admin-app",
+    "build:all": "npm run build:hotel && npm run build:restaurant && npm run build:admin",
     "tauri:dev": "tauri dev",
     "tauri:build": "npm run build && tauri build",
     "tauri": "tauri"

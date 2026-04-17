@@ -24,7 +24,7 @@ export default defineConfig({
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
   define: {
-    'import.meta.env.VITE_API_URL': JSON.stringify(process.env.VITE_API_URL || 'https://api.budgetdomains.in/api/v1')
+    'import.meta.env.VITE_API_URL': JSON.stringify(process.env.VITE_API_URL || 'https://pms-backend-1j4y.onrender.com/api/v1')
   },
   build: {
     target: 'esnext',
@@ -52,7 +52,7 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'https://api.budgetdomains.in',
+        target: 'https://pms-backend-1j4y.onrender.com',
         changeOrigin: true,
         secure: true,  // New domain has SSL certificate
       },

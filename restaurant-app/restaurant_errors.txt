@@ -1,0 +1,188 @@
+﻿src/main.tsx(4,17): error TS5097: An import path can only end with a '.tsx' extension when 'allowImportingTsExtensions' is enabled.
+../shared/src/components/DayClosingPreviewModal.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/components/EditInvoiceModal.tsx(363,40): error TS2304: Cannot find name 'computeNights'.
+../shared/src/components/EditInvoiceModal.tsx(374,40): error TS2304: Cannot find name 'computeNights'.
+../shared/src/components/EditInvoiceModal.tsx(385,40): error TS2304: Cannot find name 'computeNights'.
+../shared/src/components/figma/ImageWithFallback.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/components/HotelDayClosingPreviewModal.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/components/LicenseFooter.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/components/QRScanResultModal.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/components/QRScanResultModal.tsx(14,3): error TS7031: Binding element 'isOpen' implicitly has an 'any' type.
+../shared/src/components/QRScanResultModal.tsx(15,3): error TS7031: Binding element 'onClose' implicitly has an 'any' type.
+../shared/src/components/QRScanResultModal.tsx(16,3): error TS7031: Binding element 'booking' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/components/RoomContextMenu.tsx(28,3): error TS7031: Binding element 'x' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(29,3): error TS7031: Binding element 'y' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(30,3): error TS7031: Binding element 'status' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(31,3): error TS7031: Binding element 'roomNumber' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(32,3): error TS7031: Binding element 'guestName' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(33,3): error TS7031: Binding element 'onClose' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(34,3): error TS7031: Binding element 'onAction' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(144,60): error TS7031: Binding element 'icon' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(144,66): error TS7031: Binding element 'label' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(144,73): error TS7031: Binding element 'onClick' implicitly has an 'any' type.
+../shared/src/components/RoomContextMenu.tsx(144,82): error TS7031: Binding element 'color' implicitly has an 'any' type.
+../shared/src/contexts/LayoutContext.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/contexts/PMSContext.tsx(711,11): error TS2322: Type 'null' is not assignable to type 'string | undefined'.
+../shared/src/layouts/AdminSidebar.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/layouts/AppLayout.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/layouts/AppLayout.tsx(38,4): error TS2304: Cannot find name 'AppLayoutProps'.
+../shared/src/layouts/AppLayout.tsx(117,62): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(117,108): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(131,26): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(135,48): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(143,30): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(162,38): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(174,50): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(179,60): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(194,57): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(194,104): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(195,28): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(197,24): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(198,46): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(201,36): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(203,48): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/AppLayout.tsx(204,58): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/layouts/HotelSidebar.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/layouts/PMSLayout.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/layouts/RestaurantSidebar.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/pages/AppearanceSettings.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/pages/BookingsPage.tsx(85,9): error TS18048: 'b.roomNumber' is possibly 'undefined'.
+../shared/src/pages/CheckInRecordsPage.tsx(55,11): error TS18048: 'b.roomNumber' is possibly 'undefined'.
+../shared/src/pages/CompaniesPage.tsx(110,11): error TS2322: Type 'number | null' is not assignable to type 'string | number | undefined'.
+  Type 'null' is not assignable to type 'string | number | undefined'.
+../shared/src/pages/gst/components/GstReportLayout.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/pages/GuestsPage.tsx(62,13): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/pages/HotelDashboard.tsx(724,52): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/pages/HotelDashboard.tsx(1033,18): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+../shared/src/pages/HotelDashboard.tsx(1286,22): error TS7006: Parameter 'action' implicitly has an 'any' type.
+../shared/src/pages/Reports.tsx(179,30): error TS2769: No overload matches this call.
+  Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
+    Argument of type 'string | undefined' is not assignable to parameter of type 'string | number | Date'.
+      Type 'undefined' is not assignable to type 'string | number | Date'.
+  Overload 2 of 4, '(value: string | number): Date', gave the following error.
+    Argument of type 'string | undefined' is not assignable to parameter of type 'string | number'.
+      Type 'undefined' is not assignable to type 'string | number'.
+../shared/src/pages/Reports.tsx(348,23): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(348,24): error TS2786: 'XAxis' cannot be used as a JSX component.
+  Its type 'typeof XAxis' is not a valid JSX element type.
+    Type 'typeof XAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'XAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(349,23): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(349,24): error TS2786: 'YAxis' cannot be used as a JSX component.
+  Its type 'typeof YAxis' is not a valid JSX element type.
+    Type 'typeof YAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'YAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(349,70): error TS7006: Parameter 'v' implicitly has an 'any' type.
+../shared/src/pages/Reports.tsx(471,23): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(471,24): error TS2786: 'XAxis' cannot be used as a JSX component.
+  Its type 'typeof XAxis' is not a valid JSX element type.
+    Type 'typeof XAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'XAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(472,23): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(472,24): error TS2786: 'YAxis' cannot be used as a JSX component.
+  Its type 'typeof YAxis' is not a valid JSX element type.
+    Type 'typeof YAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'YAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(472,46): error TS7006: Parameter 'v' implicitly has an 'any' type.
+../shared/src/pages/Reports.tsx(486,23): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(486,24): error TS2786: 'XAxis' cannot be used as a JSX component.
+  Its type 'typeof XAxis' is not a valid JSX element type.
+    Type 'typeof XAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'XAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(487,23): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(487,24): error TS2786: 'YAxis' cannot be used as a JSX component.
+  Its type 'typeof YAxis' is not a valid JSX element type.
+    Type 'typeof YAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'YAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(612,19): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(612,20): error TS2786: 'XAxis' cannot be used as a JSX component.
+  Its type 'typeof XAxis' is not a valid JSX element type.
+    Type 'typeof XAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'XAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(616,19): error TS2607: JSX element class does not support attributes because it does not have a 'props' property.
+../shared/src/pages/Reports.tsx(616,20): error TS2786: 'YAxis' cannot be used as a JSX component.
+  Its type 'typeof YAxis' is not a valid JSX element type.
+    Type 'typeof YAxis' is not assignable to type 'new (props: any, context: any) => Component<any, any, any>'.
+      Type 'YAxis' is missing the following properties from type 'Component<any, any, any>': context, setState, forceUpdate, props, state
+../shared/src/pages/Reports.tsx(618,37): error TS7006: Parameter 'v' implicitly has an 'any' type.
+../shared/src/pages/RestaurantDayClosing.tsx(2,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/pages/RestaurantDayClosing.tsx(169,16): error TS2339: Property 'date' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(170,16): error TS2339: Property 'hotelName' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(170,36): error TS2339: Property 'hotel' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(171,16): error TS2339: Property 'totalKOTs' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(171,36): error TS2339: Property 'totalKotsToday' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(172,16): error TS2339: Property 'open' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(172,31): error TS2339: Property 'openKots' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(173,16): error TS2339: Property 'converted' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(173,36): error TS2339: Property 'convertedKots' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(174,16): error TS2339: Property 'cancelled' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(174,36): error TS2339: Property 'cancelledKots' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(175,16): error TS2339: Property 'totalAmount' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(175,38): error TS2339: Property 'totalOrdersAmount' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(176,16): error TS2339: Property 'serviceCharge' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(176,40): error TS2339: Property 'serviceChargeAmount' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(177,16): error TS2339: Property 'totalRevenue' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(177,39): error TS2339: Property 'totalRevenueToday' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(178,16): error TS2339: Property 'totalInvoices' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(178,40): error TS2339: Property 'totalInvoicesToday' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(179,16): error TS2339: Property 'closedBy' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(180,16): error TS2339: Property 'isLive' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(208,59): error TS2339: Property 'date' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(251,36): error TS2345: Argument of type 'Hotel | undefined' is not assignable to parameter of type 'SetStateAction<Hotel>'.
+  Type 'undefined' is not assignable to type 'SetStateAction<Hotel>'.
+../shared/src/pages/RestaurantDayClosing.tsx(328,31): error TS2339: Property 'date' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(328,51): error TS2339: Property 'hotelId' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(328,75): error TS2339: Property 'closedAt' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(329,75): error TS2339: Property 'isLive' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(333,83): error TS2339: Property 'date' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(334,32): error TS2339: Property 'isLive' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(340,29): error TS2339: Property 'hotelName' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(340,49): error TS2339: Property 'hotel' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(343,29): error TS2339: Property 'totalKOTs' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(343,49): error TS2339: Property 'totalKotsToday' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(347,31): error TS2339: Property 'open' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(347,46): error TS2339: Property 'openKots' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(352,31): error TS2339: Property 'converted' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(352,51): error TS2339: Property 'convertedKots' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(357,31): error TS2339: Property 'cancelled' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(357,51): error TS2339: Property 'cancelledKots' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(361,44): error TS2339: Property 'totalAmount' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(361,66): error TS2339: Property 'totalOrdersAmount' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(364,44): error TS2339: Property 'serviceCharge' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(364,68): error TS2339: Property 'serviceChargeAmount' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(367,44): error TS2339: Property 'totalRevenue' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(367,67): error TS2339: Property 'totalRevenueToday' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(372,32): error TS2339: Property 'totalInvoices' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(372,56): error TS2339: Property 'totalInvoicesToday' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(376,29): error TS2339: Property 'closedBy' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(376,49): error TS2339: Property 'isLive' does not exist on type 'never'.
+../shared/src/pages/RestaurantDayClosing.tsx(388,31): error TS2339: Property 'isLive' does not exist on type 'never'.
+../shared/src/pages/RestaurantKOTs.tsx(62,52): error TS2345: Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+../shared/src/pages/RestaurantPOS.tsx(784,18): error TS2345: Argument of type 'null' is not assignable to parameter of type 'SetStateAction<string>'.
+../shared/src/pages/RestaurantPOS.tsx(1567,36): error TS2345: Argument of type 'null' is not assignable to parameter of type 'SetStateAction<string>'.
+../shared/src/pages/RestaurantPOS.tsx(1636,36): error TS2345: Argument of type 'null' is not assignable to parameter of type 'SetStateAction<string>'.
+../shared/src/pages/RestaurantPOS.tsx(1699,36): error TS2345: Argument of type 'null' is not assignable to parameter of type 'SetStateAction<string>'.
+../shared/src/pages/RestaurantSalesReport.tsx(1,8): error TS1259: Module '"H:/h4upms/pms-frontend/node_modules/@types/react/index"' can only be default-imported using the 'allowSyntheticDefaultImports' flag
+../shared/src/utils/format.ts(105,41): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
